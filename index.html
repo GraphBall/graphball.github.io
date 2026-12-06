@@ -1,0 +1,1679 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A graphing-calculator puzzle game. Type functions of x, then roll a ball along your graphs, past walls, holes and red zones, into the targets.">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Graphball">
+<meta property="og:description" content="A graphing-calculator puzzle game. Type functions of x, then roll a ball along your graphs, past walls, holes and red zones, into the targets.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.32' r='.75'%3E%3Cstop offset='0' stop-color='%239aa3b5'/%3E%3Cstop offset='.4' stop-color='%233a4256'/%3E%3Cstop offset='1' stop-color='%231c2230'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='28' fill='url(%23g)'/%3E%3Ccircle cx='44' cy='30' r='4' fill='%23fff'/%3E%3C/svg%3E">
+<title>Graphball</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Source+Serif+4:ital,wght@1,400;1,600&display=swap">
+<style>
+/* Layout: a graphing-calculator workspace. Expression list on the left, a full-bleed white graph on the right;
+   on phones the graph sits on top and the list follows. One deliberate light look, no dark variant. */
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --panel-2: #f6f7f9;     /* row gutters, toolbars */
+  --outside: #f1f2f5;     /* graph area outside the playfield */
+  --line: #e1e4e9;
+  --ink: #1c2230;         /* text, axes, the ball, the targets */
+  --ink-2: #4a5161;
+  --muted: #878e9c;
+  --ok: #1f7f47;
+  --err: #c9372c;
+  --wall: #dde1e8;        /* solid walls */
+  --wall-edge: #9ea5b1;
+  --red: #d6443a;         /* red zones */
+  --red-fill: #fbe4e1;
+  --c1: #2d6fd2;          /* curve colours, in the order new rows get them */
+  --c2: #d6443a;
+  --c3: #2f8a46;
+  --c4: #7449bf;
+  --c5: #e27a10;
+  --c6: #12858a;
+  --font-ui: "Source Sans 3", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --font-math: "Source Serif 4", "Cambria Math", Cambria, Georgia, serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; background: var(--bg); }
+body { color: var(--ink); font: 15px/1.45 var(--font-ui); }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--c1); outline-offset: 1px; }
+
+.app { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+
+/* header */
+.header {
+  display: flex; align-items: center; gap: 20px; min-height: 54px;
+  padding-block: 8px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  border-bottom: 1px solid var(--line); background: var(--bg);
+}
+.brand { display: flex; align-items: center; gap: 9px; flex: none; font-weight: 700; font-size: 18px; letter-spacing: -.01em; }
+.brand i {
+  width: 16px; height: 16px; border-radius: 50%; display: block;
+  background: radial-gradient(circle at 35% 32%, #8a93a6 0 12%, var(--ink) 62%);
+  box-shadow: 0 1px 2px rgba(28, 34, 48, .35);
+}
+.brand em { font: italic 400 17px var(--font-math); color: var(--muted); }
+/* level switcher: one level at a time, the next unlocks when this one is solved */
+.lvnav { position: relative; display: flex; align-items: center; gap: 2px; min-width: 0; }
+.nav-btn {
+  all: unset; box-sizing: border-box; cursor: pointer; flex: none;
+  width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; color: var(--ink-2);
+}
+.nav-btn:hover:not(:disabled) { background: var(--panel-2); color: var(--ink); }
+.nav-btn:disabled { cursor: default; color: #c3c8d0; }
+.nav-btn svg { width: 16px; height: 16px; }
+.nav-btn:focus-visible { outline: 2px solid var(--c1); }
+.lvlabel {
+  all: unset; box-sizing: border-box; cursor: pointer; min-width: 0;
+  display: flex; align-items: baseline; gap: 8px; height: 38px; padding: 0 10px; border-radius: 8px;
+  white-space: nowrap;
+}
+.lvlabel:hover, .lvlabel[aria-expanded="true"] { background: var(--panel-2); }
+.lvlabel:focus-visible { outline: 2px solid var(--c1); }
+.lvnum { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; line-height: 38px; }
+.lvgroup { font-size: 13.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.lvlabel .caret { width: 10px; height: 10px; color: var(--muted); align-self: center; flex: none; }
+.menu {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; width: 300px; max-width: calc(100vw - 32px);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px;
+  box-shadow: 0 16px 40px rgba(28, 34, 48, .16); display: grid; gap: 4px;
+}
+.menu-group { padding: 8px 8px 10px; display: grid; gap: 8px; }
+.menu-group + .menu-group { border-top: 1px solid var(--line); }
+.menu-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.menu-head b { font-size: 14px; font-weight: 600; }
+.menu-head span { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.menu-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.mlv {
+  all: unset; box-sizing: border-box; cursor: pointer; height: 38px; border-radius: 8px;
+  display: grid; place-items: center; position: relative;
+  border: 1px solid var(--line); font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--ink);
+}
+.mlv:hover:not(:disabled) { border-color: #b9bfc9; }
+.mlv.done { background: var(--panel-2); }
+.mlv.done::after { content: "✓"; position: absolute; top: 1px; right: 4px; font-size: 10px; color: var(--ok); }
+.mlv[aria-current="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.mlv[aria-current="true"]::after { color: #9be0b4; }
+.mlv:disabled { cursor: default; color: #b6bcc6; background: var(--bg); border-style: dashed; }
+.mlv svg { width: 13px; height: 13px; }
+.mlv:focus-visible { outline: 2px solid var(--c1); outline-offset: 1px; }
+.score { margin-left: auto; flex: none; font-size: 13.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.score b { color: var(--ink); font-weight: 600; }
+
+.workspace { display: grid; grid-template-columns: minmax(330px, 380px) minmax(0, 1fr); min-height: 0; }
+
+/* expression panel */
+.panel { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg); }
+.toolbar {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 16px;
+  background: var(--panel-2); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2;
+}
+.btn {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px;
+  border-radius: 8px; font-weight: 600; font-size: 14.5px;
+  background: var(--bg); color: var(--ink); border: 1px solid var(--line);
+}
+.btn:hover { border-color: #c7ccd4; }
+.btn.run { background: var(--ink); color: #fff; border-color: var(--ink); padding: 0 16px 0 13px; }
+.btn.run:hover { background: #2c3446; }
+.btn.run svg { width: 12px; height: 12px; }
+.btn:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.btn kbd { font: 500 11.5px var(--font-ui); opacity: .6; }
+.spacer { flex: 1; }
+.icon-btn {
+  all: unset; cursor: pointer; width: 34px; height: 34px; border-radius: 8px;
+  display: grid; place-items: center; font-size: 22px; line-height: 1; color: var(--ink-2);
+}
+.icon-btn:hover { background: var(--bg); color: var(--ink); }
+.icon-btn:disabled { opacity: .35; cursor: default; }
+.icon-btn:focus-visible { outline: 2px solid var(--c1); }
+
+.note { padding: 14px 16px 14px 16px; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
+.note-title { font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.note-goal { font-size: 16px; font-weight: 500; color: var(--ink); text-wrap: pretty; margin: 0; }
+.note-hint { font-size: 14px; color: var(--ink-2); margin: 0; text-wrap: pretty; }
+.note-hint.locked { color: var(--muted); }
+.legend { list-style: none; margin: 4px 0 2px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.legend li { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); }
+.sw { width: 16px; height: 12px; border-radius: 2px; flex: none; }
+.sw.wall { background: var(--wall); box-shadow: inset 0 0 0 1px var(--wall-edge); }
+.sw.hole { background: repeating-linear-gradient(135deg, #b5bbc6 0 1px, transparent 1px 4px); box-shadow: inset 0 0 0 1px var(--line); }
+.sw.red { background: repeating-linear-gradient(135deg, rgba(214, 68, 58, .55) 0 1px, var(--red-fill) 1px 4px); }
+.sw.cannon { background: none; width: 16px; height: 12px; position: relative; }
+.sw.cannon::before { content: ""; position: absolute; left: 0; top: 4px; width: 9px; height: 4px; border-radius: 2px; background: var(--ink-2); }
+.sw.cannon::after { content: ""; position: absolute; right: 0; top: 2px; border-left: 6px solid var(--ink-2); border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
+.sw.lines { background: none; display: grid; gap: 2px; align-content: center; }
+.sw.lines::before, .sw.lines::after { content: ""; height: 2px; border-radius: 1px; background: var(--c1); }
+.sw.lines::after { background: var(--c2); }
+.note-hint code { font: 600 13.5px var(--font-ui); background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+
+.rows { list-style: none; margin: 0; padding: 0; }
+.row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 36px; border-bottom: 1px solid var(--line); min-height: 60px; }
+.row:focus-within { box-shadow: inset 3px 0 0 var(--c); }
+.gutter { background: var(--panel-2); border-right: 1px solid var(--line); position: relative; display: grid; place-items: center; }
+.idx { position: absolute; top: 3px; left: 6px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.swatch {
+  all: unset; cursor: pointer; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--c); box-shadow: inset 0 0 0 2px var(--c);
+  display: grid; place-items: center;
+}
+.swatch[aria-pressed="false"] { background: var(--bg); }
+.swatch.bad { background: none; box-shadow: none; width: 22px; height: 22px; border-radius: 0; }
+.swatch.bad::after { content: "!"; display: block; width: 22px; height: 22px; padding-top: 3px; text-align: center; color: #fff; font: 700 13px/22px var(--font-ui); background: var(--err); clip-path: polygon(50% 4%, 98% 92%, 2% 92%); }
+.swatch:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.cell { min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 8px 0 8px 12px; }
+.line { display: flex; align-items: baseline; gap: 8px; }
+.yeq { flex: none; font: italic 400 20px var(--font-math); color: var(--ink-2); }
+.yeq span { font-style: normal; }
+.expr {
+  flex: 1; min-width: 0; border: 0; outline: none; background: transparent; padding: 4px 0;
+  font: 400 19px var(--font-ui); color: var(--ink); letter-spacing: .005em;
+}
+.expr::placeholder { color: #b3b8c2; }
+.err { font-size: 13px; color: var(--err); margin-top: 1px; text-wrap: pretty; }
+.del {
+  all: unset; cursor: pointer; display: grid; place-items: center; align-self: stretch;
+  color: var(--muted); font-size: 20px; opacity: 0;
+}
+.row:hover .del, .row:focus-within .del, .del:focus-visible { opacity: 1; }
+.del:hover { color: var(--ink); }
+@media (hover: none) { .del { opacity: .7; } }
+
+.add-row {
+  all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px;
+  min-height: 48px; padding: 0 16px; color: var(--muted); font-size: 14.5px;
+  border-bottom: 1px solid var(--line);
+}
+.add-row:hover { color: var(--ink); background: var(--panel-2); }
+.add-row:focus-visible { outline: 2px solid var(--c1); outline-offset: -2px; }
+.add-row b { width: 20px; text-align: center; font-size: 20px; font-weight: 400; margin-left: 0; }
+
+.keys { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 16px 6px; }
+.key {
+  all: unset; cursor: pointer; min-width: 22px; text-align: center;
+  padding: 4px 9px; border-radius: 6px; font: 500 14.5px var(--font-ui);
+  background: var(--panel-2); border: 1px solid var(--line); color: var(--ink-2);
+}
+.key.m { font: italic 400 16px/1.25 var(--font-math); }
+.key:hover { border-color: #c7ccd4; color: var(--ink); }
+.key:focus-visible { outline: 2px solid var(--c1); }
+.foot {
+  margin-top: auto; padding: 12px 16px 16px; display: grid; gap: 2px;
+  font-size: 13px; color: var(--muted);
+}
+.foot .tally { font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.foot .tally b { color: var(--ink); font-weight: 600; }
+.foot .save-note { color: var(--ink-2); margin-bottom: 4px; }
+
+/* graph */
+.graph { position: relative; min-width: 0; min-height: 0; background: var(--outside); overflow: hidden; }
+.graph canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: pan-y; }
+.pill {
+  position: absolute; left: 14px; top: 14px; max-width: calc(100% - 28px);
+  display: flex; align-items: center; gap: 8px; padding: 7px 12px 7px 10px;
+  background: rgba(255, 255, 255, .94); border: 1px solid var(--line); border-radius: 999px;
+  box-shadow: 0 2px 10px rgba(28, 34, 48, .08);
+  font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums;
+}
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.pill[data-s="running"] .dot { background: var(--ink); animation: blink 1s infinite; }
+.pill[data-s="missed"] { color: var(--ink); }
+.pill[data-s="missed"] .dot { background: var(--err); }
+.pill[data-s="error"] .dot { background: var(--err); }
+@keyframes blink { 50% { opacity: .25; } }
+.card {
+  position: absolute; right: 14px; top: 14px;
+  width: max-content; max-width: calc(100% - 28px);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 14px 12px 16px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(28, 34, 48, .14);
+}
+.card .t { display: grid; gap: 1px; min-width: 0; }
+.card .t b { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.card .t b::before { content: "✓"; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ok); color: #fff; font-size: 12px; }
+.card .t span { font-size: 13.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; padding-left: 28px; }
+.card .acts { display: flex; gap: 8px; }
+
+@media (prefers-reduced-motion: reduce) { .pill[data-s="running"] .dot { animation: none; } }
+
+@media (max-width: 860px) {
+  html, body { height: auto; }
+  .app { height: auto; display: block; }
+  .header { flex-wrap: wrap; gap: 6px 14px; }
+  .lvnav { order: 3; width: 100%; }
+  .lvlabel { flex: 1; }
+  .workspace { display: flex; flex-direction: column; }
+  .graph { order: -1; width: 100%; aspect-ratio: 5 / 3; flex: none; max-width: 100%; }
+  .panel { border-right: 0; overflow: visible; }
+  .toolbar { position: static; }
+  .pill { left: 8px; top: auto; bottom: 8px; max-width: calc(100% - 16px); font-size: 12.5px; padding: 5px 10px 5px 8px; }
+  .pill[data-s="idle"] { display: none; }
+  .card { top: 8px; right: 8px; max-width: calc(100% - 16px); padding: 10px 12px; gap: 8px 12px; }
+  .card .t span { padding-left: 0; }
+  .brand em { display: none; }
+}
+</style>
+<style>html, body { margin: 0; }</style>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <div class="brand"><i aria-hidden="true"></i>Graphball <em>y = f(x)</em></div>
+    <nav class="lvnav" aria-label="Level">
+      <button class="nav-btn" id="prevBtn" type="button" aria-label="Previous level"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="lvlabel" id="lvLabel" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="menu">
+        <span class="lvnum" id="lvNum">Level 1-1</span><span class="lvgroup" id="lvGroup">First Curves</span>
+        <svg class="caret" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+      <button class="nav-btn" id="nextBtn" type="button" aria-label="Next level"></button>
+      <div class="menu" id="menu" hidden></div>
+    </nav>
+    <div class="score">solved <b id="solvedCount">0/5</b></div>
+  </header>
+
+  <div class="workspace">
+    <aside class="panel" aria-label="Functions">
+      <div class="toolbar">
+        <button class="btn run" id="runBtn" type="button"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1.2v9.6L10.6 6z" fill="currentColor"/></svg>Run <kbd>Enter</kbd></button>
+        <button class="btn" id="resetBtn" type="button">Reset</button>
+        <span class="spacer"></span>
+        <button class="icon-btn" id="addBtn" type="button" aria-label="Add a function" title="Add a function (Shift+Enter)">+</button>
+      </div>
+
+      <div class="note">
+        <div class="note-title" id="noteTitle">Level 1 · Slope</div>
+        <p class="note-goal" id="noteGoal"></p>
+        <ul class="legend" id="legend" aria-label="On this level"></ul>
+        <p class="note-hint" id="noteHint"></p>
+      </div>
+
+      <ol class="rows" id="rows"></ol>
+      <button class="add-row" id="addRow" type="button"><b aria-hidden="true">+</b>Add a function</button>
+
+      <div class="keys" id="keys" aria-label="Insert into the current function"></div>
+
+      <div class="foot">
+        <div class="tally" id="tally"></div>
+        <div class="save-note" id="saveNote" role="status">Progress is saved in this browser</div>
+        <div>Enter runs · Shift+Enter adds a line · Esc resets</div>
+        <div>The ball barely slows as it rolls. It loses energy when it lands at an angle to your graph or hits a wall</div>
+        <div>Limit a line to part of the graph with <b>{x &lt; 0}</b> or <b>{-2 &lt; x &lt; 3}</b></div>
+      </div>
+    </aside>
+
+    <section class="graph" id="graphPane">
+      <canvas id="graph" role="img" aria-label="Graph of your functions with the ball and targets"></canvas>
+      <div class="pill" id="pill" role="status"><span class="dot"></span><span id="pillText"></span></div>
+      <div class="card" id="card" hidden></div>
+    </section>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ENGINE START */
+const WORLD = { x0: -10, x1: 10, y0: -6, y1: 6 };
+const BALL_R = 0.3;      // world units
+const TARGET_R = 0.5;
+const G = 9.8;           // gravity, units / s^2
+const DT = 1 / 480;      // physics substep
+const H = 0.02;          // curve sampling step (physics and drawing share it)
+const JUMP = 8;          // a jump bigger than this between samples is a break, not a wall
+const ROLL = 0.005;      // rolling resistance per second while in contact (almost none)
+const BOUNCE = 0.3;      // restitution for hard landings on a graph
+const WALL_BOUNCE = 0.45; // restitution off walls
+const TIME_LIMIT = 30;
+const MAX_ROWS = 6;
+
+// red zones that leave a winding tunnel around the path c(x), built from thin columns
+function corridor(c, { from = -8, to = 10.5, step = 0.5, w = 1, lift = 0.32 } = {}) {
+  const out = [], r = v => Math.round(v * 100) / 100;
+  for (let x = from; x < to - 1e-9; x += step) {
+    let lo = Infinity, hi = -Infinity;
+    for (let k = 0; k <= 10; k++) { const y = c(x + step * k / 10) + lift; lo = Math.min(lo, y); hi = Math.max(hi, y); }
+    out.push([r(x), r(hi + w), r(x + step), 6.5], [r(x), -6.5, r(x + step), r(lo - w)]);
+  }
+  return out;
+}
+
+const GROUPS = [
+  { name: 'First Curves', blurb: 'Lines, valleys, waves and jumps.' },
+  { name: 'Roadblocks', blurb: 'Walls, holes in the plane and red zones.' },
+  { name: 'Trick Shots', blurb: 'Cannons, ski jumps and tight limits.' },
+];
+
+// Rectangles are [x0, y0, x1, y1]. walls: solid, the ball bounces off and no graph inside.
+// noGraph: hatched, your graph is cut there but the ball can pass. hazards: red, touching ends the run.
+const LEVELS = [
+  { id: '01_slope', group: 0, name: 'Slope', start: [-8, 4], targets: [[6, -3]], par: 4, starter: '-x/5 + 2',
+    goal: 'Roll the ball into the target at (6, −3).',
+    hint: 'A straight line through both points. Slope = rise ÷ run.' },
+  { id: '02_valley', group: 0, name: 'Valley', start: [-8, 5], targets: [[6, 3]], par: 6, starter: '-x/2',
+    noGraph: [[-2, 1, 2, 6.5]],
+    goal: 'Roll down under the hatched box, then back up to (6, 3).',
+    hint: 'x^2 makes a valley. Divide it to make it wider.' },
+  { id: '03_wave', group: 0, name: 'Wave', start: [-9, 4], targets: [[-5, 3], [-1, 0], [3, 1.2], [7.5, -1]], par: 10, starter: 'sin(x)',
+    goal: 'Touch all four targets in one run.',
+    hint: 'Tilt a wave downhill: sin(x) plus a negative slope.' },
+  { id: '04_leap', group: 0, name: 'Leap', start: [-9, 5], targets: [[5, -1]], par: 6, starter: '-x/2', noGraph: [[0, -99, 99, 99]],
+    goal: 'The graph ends at x = 0. Fly the ball into (5, −1).',
+    hint: 'A ramp that flattens out at x = 0 launches the ball sideways.' },
+  { id: '05_gap', group: 0, name: 'Gap', start: [-9, 5], targets: [[7, -4]], par: 8, starter: '-x/2', noGraph: [[-2, -99, 2, 99]],
+    goal: 'Jump the gap between x = −2 and x = 2, then reach (7, −4).',
+    hint: 'The far side has to sit below the ball in flight. Try a cliff like -tanh(x), or two lines limited with {x < -2} and {x > 2}.' },
+
+  { id: '2-1_bridge', group: 1, name: 'Low Bridge', start: [-9, 4], targets: [[8, -3]], par: 6, starter: '-7x/17 + 0.3',
+    walls: [[-1, 0.5, 1, 6.5]],
+    goal: 'Get under the low bridge and reach (8, −3).',
+    hint: 'Grey walls are solid. Dip your graph below y = 0 where the bridge is.' },
+  { id: '2-2_lava', group: 1, name: 'Lava Lake', start: [-9, 4], targets: [[9, 1.5]], par: 8, starter: '(x-1)^2/30 - 1',
+    walls: [[-1, -1, 1, 6.5]], hazards: [[-6, -6.5, 6, -2.2]],
+    goal: 'Slip between the wall and the lava, then climb to (9, 1.5).',
+    hint: 'A wide valley whose lowest point sits just above the lava, around y = −2.' },
+  { id: '2-3_cheese', group: 1, name: 'Swiss Cheese', start: [-9, 5], targets: [[9, -1.5]], par: 13, starter: '-x/2',
+    noGraph: [[-6, -6.5, -3, 2.5], [-1, -0.5, 2, 6.5], [4, -6.5, 7, -3]],
+    goal: 'Your graph is cut wherever it crosses a hatched hole. Reach (9, −1.5).',
+    hint: 'Stay high over the first hole, then drop fast before the second. A cliff like -tanh(x) or -cbrt(x), shifted left, does it.' },
+  { id: '2-4_switchback', group: 1, name: 'Switchback', start: [-9, 5], targets: [[-8, -4]], par: 16, starter: '-x/5 + 3',
+    walls: [[-10.5, 0, 4, 0.6], [9.4, -6.5, 10.5, 6.5]],
+    goal: 'The target is under the shelf, back on the left. Reach (−8, −4).',
+    hint: 'One graph can’t go both ways. Stop the first line with {x < 5} and add a second line below that slopes back to the left.' },
+  { id: '2-5_pipe', group: 1, name: 'Pipe', start: [-9.5, 3.6], targets: [[9.5, -2.5]], par: 24, starter: '1.2sin(x) - x/3',
+    hazards: corridor(x => 1.2 * Math.sin(x) - x / 3, { w: 1 }),
+    goal: 'Follow the winding tunnel to (9.5, −2.5) without touching red.',
+    hint: 'At speed the ball flies off the crests. Add a copy of your wave about 1.2 higher as a lid; the ball can’t pass through a graph.' },
+
+  { id: '3-1_cannon', group: 2, name: 'Cannon', start: [-9, -2], v0: [5, 8], targets: [[8.5, 2.5]], par: 6, starter: '-1',
+    noGraph: [[-10.5, -6.5, -3, 6.5]], hazards: [[-10.5, -6.5, 10.5, -4.5]],
+    goal: 'The ball is fired from a cannon. Catch it and carry it up to (8.5, 2.5).',
+    hint: 'A steep landing throws speed away. Catch the ball with a shallow curve that rises gently toward the target.' },
+  { id: '3-2_cup', group: 2, name: 'Hole in One', start: [-9, 5], targets: [[6.2, -4.2]], par: 9, starter: '-x/2',
+    walls: [[4, -6.5, 4.4, -1], [8, -6.5, 8.4, -1], [4, -6.5, 8.4, -5.2]],
+    noGraph: [[-3, -6.5, 10.5, 6.5]], hazards: [[-3, -6.5, 4, -5.2], [8.4, -6.5, 10.5, -5.2]],
+    goal: 'No graph is allowed right of x = −3. Land the ball in the cup.',
+    hint: 'Build a ski jump: a steep valley that curves up just before x = −3 throws the ball high.' },
+  { id: '3-3_slalom', group: 2, name: 'Slalom', start: [-9, 5], targets: [[8.5, -2.4]], par: 10, starter: '-x/2.5', maxLines: 1,
+    walls: [[-5.5, -6.5, -4.7, 3], [-1.5, 0.8, -0.7, 6.5], [0.7, -6.5, 1.5, -0.1], [4.8, -2.4, 5.6, 6.5]],
+    goal: 'One line only. Weave over and under the gates to (8.5, −2.4).',
+    hint: 'A downhill wave: crests over the low pillars, dips under the high ones. Fast balls leave the crests, so watch where they land.' },
+  { id: '3-4_zigzag', group: 2, name: 'Zigzag', start: [-9, 5], targets: [[0, 0.6], [8, -4.3]], par: 30, starter: '-x/6 + 3.5',
+    walls: [[-10.5, 2, 5, 2.5], [-5, -1.5, 10.5, -1], [9.4, -1, 10.5, 6.5], [-10.5, -6.5, -9.4, 1.5]],
+    goal: 'Work your way down three floors and touch both targets.',
+    hint: 'One line per floor, each cut with { } so the ball drops to the next floor and turns around.' },
+  { id: '3-5_drop', group: 2, name: 'Last Drop', start: [-9, 5], targets: [[0, -1], [8, 2.2], [0, -4.3]], par: 13, starter: 'x^2/16 - 1', maxLines: 2,
+    walls: [[-1.6, -6.5, -1.2, -3], [1.2, -6.5, 1.6, -3], [-1.6, -6.5, 1.6, -5.3]],
+    noGraph: [[-1.2, -3, 1.2, 6.5]], hazards: [[-10.5, -6.5, -1.6, -5.3], [1.6, -6.5, 10.5, -5.3]],
+    goal: 'Fly over the gap, swing up to (8, 2.2), then drop into the cup.',
+    hint: 'Make a W: two valleys with a small hump at each edge of the gap. Start from (|x| − 3)^2 and scale it.' },
+];
+
+const fmt = (n, d = 2) => {
+  const p = 10 ** d;
+  let r = Math.round(n * p) / p;
+  if (Object.is(r, -0)) r = 0;
+  return String(r).replace('-', '−');
+};
+const pt = (x, y) => `(${fmt(x, 1)}, ${fmt(y, 1)})`;
+
+/* ---- expression compiler: a small recursive-descent parser that builds closures ---- */
+const FUNCS = {
+  sin: [Math.sin, 1, 1], cos: [Math.cos, 1, 1], tan: [Math.tan, 1, 1],
+  asin: [Math.asin, 1, 1], acos: [Math.acos, 1, 1], atan: [Math.atan, 1, 1],
+  sinh: [Math.sinh, 1, 1], cosh: [Math.cosh, 1, 1], tanh: [Math.tanh, 1, 1],
+  sqrt: [Math.sqrt, 1, 1], cbrt: [Math.cbrt, 1, 1], abs: [Math.abs, 1, 1], exp: [Math.exp, 1, 1],
+  ln: [Math.log, 1, 1], log: [Math.log10, 1, 1],
+  floor: [Math.floor, 1, 1], ceil: [Math.ceil, 1, 1], round: [Math.round, 1, 1], sign: [Math.sign, 1, 1],
+  min: [Math.min, 2, 9], max: [Math.max, 2, 9], mod: [(a, b) => ((a % b) + b) % b, 2, 2],
+};
+const CONSTS = { pi: Math.PI, e: Math.E, tau: 2 * Math.PI };
+const NAMES = [...Object.keys(FUNCS), ...Object.keys(CONSTS), 'x'].sort((a, b) => b.length - a.length);
+const PREFIX_RE = /^\s*(?:y|f\s*\(\s*x\s*\))\s*=/i;
+
+// split a run of letters like "xsinx" into known names: x, sin, x
+function splitWord(word) {
+  const out = [];
+  let k = 0;
+  const w = word.toLowerCase();
+  while (k < w.length) {
+    let found = null;
+    for (const n of NAMES) if (w.startsWith(n, k)) { found = n; break; }
+    if (!found) return { parts: out, bad: k };
+    out.push({ name: found, s: k, e: k + found.length });
+    k += found.length;
+  }
+  return { parts: out, bad: -1 };
+}
+
+class CompileError extends Error {
+  constructor(msg, s, e) { super(msg); this.s = s; this.e = e; }
+}
+
+function tokenize(src, base) {
+  const toks = [];
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (/[0-9.]/.test(c)) {
+      let j = i;
+      while (j < src.length && /[0-9]/.test(src[j])) j++;
+      if (src[j] === '.') { j++; while (j < src.length && /[0-9]/.test(src[j])) j++; }
+      const text = src.slice(i, j);
+      if (text === '.') throw new CompileError("a lone '.' isn't a number", base + i, base + j);
+      toks.push({ t: 'num', v: parseFloat(text), s: base + i, e: base + j });
+      i = j; continue;
+    }
+    if (c === 'π') { toks.push({ t: 'id', v: 'pi', s: base + i, e: base + i + 1 }); i++; continue; }
+    if (/[a-zA-Z_]/.test(c)) {
+      let j = i;
+      while (j < src.length && /[a-zA-Z_]/.test(src[j])) j++;
+      const word = src.slice(i, j);
+      const { parts, bad } = splitWord(word);
+      if (bad >= 0) throw new CompileError(`'${word}' isn't a function or variable here`, base + i, base + j);
+      for (const p of parts) toks.push({ t: 'id', v: p.name, s: base + i + p.s, e: base + i + p.e });
+      i = j; continue;
+    }
+    const op = c === '×' || c === '·' ? '*' : c === '−' ? '-' : c === '÷' ? '/' : c;
+    if ('+-*/^(),|'.includes(op)) { toks.push({ t: 'op', v: op, s: base + i, e: base + i + 1 }); i++; continue; }
+    throw new CompileError(`'${c}' isn't allowed here`, base + i, base + i + 1);
+  }
+  return toks;
+}
+
+// parse one expression of x; throws CompileError
+function parseExpr(src, base) {
+  const toks = tokenize(src, base);
+  const end = base + src.length;
+  if (!toks.length) throw new CompileError('this part is empty', base, end);
+  let p = 0, absDepth = 0;
+  const peek = () => toks[p];
+  const isOp = (t, v) => t && t.t === 'op' && t.v === v;
+  const startsOperand = t => t && (t.t === 'num' || t.t === 'id' || isOp(t, '(') || (isOp(t, '|') && absDepth === 0));
+
+  const expr = () => {
+    let a = term();
+    while (isOp(peek(), '+') || isOp(peek(), '-')) {
+      const op = toks[p++].v, l = a, r = term();
+      a = op === '+' ? x => l(x) + r(x) : x => l(x) - r(x);
+    }
+    return a;
+  };
+  const term = () => {
+    let a = unary();
+    for (;;) {
+      const t = peek();
+      if (isOp(t, '*') || isOp(t, '/')) {
+        p++;
+        const l = a, r = unary();
+        a = t.v === '*' ? x => l(x) * r(x) : x => l(x) / r(x);
+      } else if (startsOperand(t)) {            // implicit multiplication: 2x, 3sin(x), (x+1)(x-1)
+        const l = a, r = power();
+        a = x => l(x) * r(x);
+      } else return a;
+    }
+  };
+  const unary = () => {
+    if (isOp(peek(), '-')) { p++; const a = unary(); return x => -a(x); }
+    if (isOp(peek(), '+')) { p++; return unary(); }
+    return power();
+  };
+  const power = () => {
+    const b = primary();
+    if (isOp(peek(), '^')) { p++; const e = unary(); return x => Math.pow(b(x), e(x)); }
+    return b;
+  };
+  const expect = (v, opener) => {
+    const t = peek();
+    if (isOp(t, v)) { p++; return; }
+    if (!t) throw new CompileError(`missing '${v}' to close this '${opener.v}'`, opener.s, opener.e);
+    throw new CompileError(`expected '${v}' but found '${t.v}'`, t.s, t.e);
+  };
+  const primary = () => {
+    const t = toks[p++];
+    if (!t) throw new CompileError('the expression ends too early', end, end + 1);
+    if (t.t === 'num') { const v = t.v; return () => v; }
+    if (t.t === 'id') {
+      if (t.v === 'x') return x => x;
+      if (t.v in CONSTS) { const v = CONSTS[t.v]; return () => v; }
+      const [f, minA, maxA] = FUNCS[t.v];
+      if (isOp(peek(), '(')) {
+        const open = toks[p++];
+        const args = [];
+        if (!isOp(peek(), ')')) {
+          args.push(expr());
+          while (isOp(peek(), ',')) { p++; args.push(expr()); }
+        }
+        expect(')', open);
+        if (args.length < minA || args.length > maxA) {
+          const want = minA === maxA ? `${minA}` : `${minA} or more`;
+          throw new CompileError(`${t.v}() takes ${want} input${minA === 1 && maxA === 1 ? '' : 's'}`, t.s, t.e);
+        }
+        if (args.length === 1) { const a = args[0]; return x => f(a(x)); }
+        if (args.length === 2) { const [a, b] = args; return x => f(a(x), b(x)); }
+        return x => f(...args.map(g => g(x)));
+      }
+      if (minA > 1) throw new CompileError(`${t.v} needs brackets, like ${t.v}(x, 1)`, t.s, t.e);
+      if (!startsOperand(peek()) || isOp(peek(), '|')) throw new CompileError(`${t.v} needs an input, like ${t.v}(x)`, t.s, t.e);
+      const a = power();
+      return x => f(a(x));
+    }
+    if (isOp(t, '(')) {
+      if (isOp(peek(), ')')) throw new CompileError('empty brackets', t.s, peek().e);
+      const a = expr(); expect(')', t); return a;
+    }
+    if (isOp(t, '|')) { absDepth++; const a = expr(); expect('|', t); absDepth--; return x => Math.abs(a(x)); }
+    throw new CompileError(`unexpected '${t.v}'`, t.s, t.e);
+  };
+
+  const fn = expr();
+  if (p < toks.length) {
+    const t = toks[p];
+    throw new CompileError(t.v === ')' ? "there's an extra ')'" : `unexpected '${t.v}'`, t.s, t.e);
+  }
+  return fn;
+}
+
+// conditions inside { }: comma-separated chains like  x < 0,  -2 < x <= 3
+const CMP_SPLIT = /(<=|>=|≤|≥|<|>)/;
+function parseCondition(raw, s, e) {
+  const text = raw.slice(s, e);
+  if (!text.trim()) throw new CompileError('the { } is empty. Try {x < 0}', s - 1, e + 1);
+  const checks = [];
+  let off = 0;
+  for (const piece of text.split(',')) {
+    const start = s + off;
+    off += piece.length + 1;
+    const parts = piece.split(CMP_SPLIT);
+    if (parts.length < 3) throw new CompileError('a condition needs < or >, like {x < 0}', start, start + Math.max(1, piece.length));
+    const fns = [], ops = [];
+    let pos = start;
+    for (let k = 0; k < parts.length; k++) {
+      if (k % 2) ops.push(parts[k]);
+      else {
+        if (!parts[k].trim()) throw new CompileError('a comparison is missing a value', pos, pos + 1);
+        fns.push(parseExpr(parts[k], pos));
+      }
+      pos += parts[k].length;
+    }
+    checks.push(x => {
+      for (let k = 0; k < ops.length; k++) {
+        const a = fns[k](x), b = fns[k + 1](x), o = ops[k];
+        const ok = o === '<' ? a < b : o === '>' ? a > b : o === '<=' || o === '≤' ? a <= b : a >= b;
+        if (!ok) return false;
+      }
+      return true;
+    });
+  }
+  return x => checks.every(c => c(x));
+}
+
+// one line of the expression list → { ok, fn, chars } | { ok: true, empty } | { ok: false, error }
+function compile(raw) {
+  let base = 0;
+  const m = raw.match(PREFIX_RE);
+  if (m) base = m[0].length;
+  const chars = raw.slice(base).replace(/\s+/g, '').length;
+  if (!raw.slice(base).trim()) return { ok: true, empty: true, chars: 0 };
+  try {
+    let bodyEnd = raw.length, cond = null;
+    const ob = raw.indexOf('{', base);
+    if (ob >= 0) {
+      const cb = raw.indexOf('}', ob);
+      if (cb < 0) throw new CompileError("missing '}' to close the condition", ob, ob + 1);
+      if (raw.slice(cb + 1).trim()) throw new CompileError('nothing can come after the { } part', cb + 1, raw.length);
+      bodyEnd = ob;
+      cond = parseCondition(raw, ob + 1, cb);
+    } else if (raw.indexOf('}') >= 0) {
+      const i = raw.indexOf('}');
+      throw new CompileError("there's a '}' without a '{'", i, i + 1);
+    }
+    const body = raw.slice(base, bodyEnd);
+    if (!body.trim()) throw new CompileError('type a function before the { }', base, bodyEnd);
+    const f = parseExpr(body, base);
+    const fn = cond ? x => (cond(x) ? f(x) : NaN) : f;
+    return { ok: true, fn, chars };
+  } catch (err) {
+    if (!(err instanceof CompileError)) throw err;
+    return { ok: false, error: { msg: err.message, s: err.s, e: err.e }, chars };
+  }
+}
+
+/* ---- physics: the ball is a circle, every graph is a polyline sampled every H ---- */
+// level rectangles are written [x0, y0, x1, y1]
+const rect = a => ({ x0: Math.min(a[0], a[2]), y0: Math.min(a[1], a[3]), x1: Math.max(a[0], a[2]), y1: Math.max(a[1], a[3]) });
+function prepLevel(lv) {
+  lv.noGraphR = (lv.noGraph || []).map(rect);
+  lv.wallsR = (lv.walls || []).map(rect);
+  lv.hazardsR = (lv.hazards || []).map(rect);
+  return lv;
+}
+LEVELS.forEach(prepLevel);
+
+// a graph is cut wherever it passes through a no-graph zone or a wall
+function makeCurve(fn, level) {
+  const cuts = level ? [...(level.noGraphR || []), ...(level.wallsR || [])] : [];
+  const n = cuts.length;
+  return x => {
+    const y = fn(x);
+    if (!Number.isFinite(y)) return NaN;
+    for (let i = 0; i < n; i++) {
+      const r = cuts[i];
+      if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) return NaN;
+    }
+    return y;
+  };
+}
+
+function nearestWall(b, walls) {
+  let best = { d: Infinity };
+  for (const w of walls) {
+    const cx = Math.max(w.x0, Math.min(b.x, w.x1)), cy = Math.max(w.y0, Math.min(b.y, w.y1));
+    const dx = b.x - cx, dy = b.y - cy;
+    let d = Math.hypot(dx, dy), nx, ny, px = cx, py = cy;
+    if (d < 1e-9) {                       // centre inside the wall: leave through the closest face
+      const dl = b.x - w.x0, dr = w.x1 - b.x, db = b.y - w.y0, dt = w.y1 - b.y;
+      const m = Math.min(dl, dr, db, dt);
+      if (m === dt) { nx = 0; ny = 1; py = w.y1; px = b.x; }
+      else if (m === dl) { nx = -1; ny = 0; px = w.x0; py = b.y; }
+      else if (m === dr) { nx = 1; ny = 0; px = w.x1; py = b.y; }
+      else { nx = 0; ny = -1; py = w.y0; px = b.x; }
+      d = -m;
+    } else { nx = dx / d; ny = dy / d; }
+    if (d < best.d) best = { d, nx, ny, px, py };
+  }
+  return best;
+}
+
+function nearest(b, curves) {
+  const i0 = Math.floor((b.x - BALL_R) / H) - 1, i1 = Math.ceil((b.x + BALL_R) / H) + 1;
+  let best = Infinity, cx = 0, cy = 0, tx = 1, ty = 0;
+  for (const curve of curves) {
+    let px = i0 * H, py = curve(px);
+    for (let i = i0 + 1; i <= i1; i++) {
+      const qx = i * H, qy = curve(qx);
+      if (py === py && qy === qy && Math.abs(qy - py) <= JUMP) {
+        const dx = qx - px, dy = qy - py;
+        let u = ((b.x - px) * dx + (b.y - py) * dy) / (dx * dx + dy * dy);
+        u = u < 0 ? 0 : u > 1 ? 1 : u;
+        const ex = px + u * dx, ey = py + u * dy;
+        const d2 = (b.x - ex) * (b.x - ex) + (b.y - ey) * (b.y - ey);
+        if (d2 < best) { best = d2; cx = ex; cy = ey; tx = dx; ty = dy; }
+      }
+      px = qx; py = qy;
+    }
+  }
+  return { d2: best, cx, cy, tx, ty };
+}
+
+function resolve(b, curves, walls) {
+  let contact = null;
+  for (let it = 0; it < 4; it++) {
+    const n = curves.length ? nearest(b, curves) : { d2: Infinity };
+    let d = Math.sqrt(n.d2), nx = 0, ny = 1, px = 0, py = 0, wall = false;
+    if (d < BALL_R) {
+      if (d > 1e-9) { nx = (b.x - n.cx) / d; ny = (b.y - n.cy) / d; }
+      else { const L = Math.hypot(n.tx, n.ty); nx = -n.ty / L; ny = n.tx / L; }
+      px = n.cx; py = n.cy;
+    }
+    if (walls && walls.length) {
+      const w = nearestWall(b, walls);
+      if (w.d < BALL_R && w.d < d) { d = w.d; nx = w.nx; ny = w.ny; px = w.px; py = w.py; wall = true; }
+    }
+    if (!(d < BALL_R)) break;
+    b.x = px + nx * BALL_R; b.y = py + ny * BALL_R;
+    const vn = b.vx * nx + b.vy * ny;
+    if (vn < 0) {
+      const e = wall ? (vn < -1.5 ? WALL_BOUNCE : 0) : (vn < -3 ? BOUNCE : 0);
+      b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny;
+    }
+    contact = { nx, ny, wall };
+  }
+  return contact;
+}
+
+// energy written as a height: how high the ball could climb if it lost nothing more
+const reachY = b => b.y + (b.vx * b.vx + b.vy * b.vy) / (2 * G);
+
+class Sim {
+  constructor(level, fns) {
+    this.level = level;
+    this.curves = fns.map(f => makeCurve(f, level));
+    this.walls = level.wallsR || [];
+    this.hazards = level.hazardsR || [];
+    const [sx, sy] = level.start;
+    const [vx, vy] = level.v0 || [0, 0];
+    this.ball = { x: sx, y: sy, vx, vy, angle: 0, spin: 0 };
+    this.targets = level.targets.map(([x, y]) => ({ x, y, hit: false, t: 0 }));
+    this.t = 0; this.steps = 0; this.still = 0;
+    this.status = 'running'; this.reason = '';
+    this.contact = null; this.touched = false; this.startedBelow = false;
+    this.trail = []; this.events = [];
+    this.seenHits = 0; this.turns = []; this.dir = 0; this.sinceHit = 0;
+    this.lostHit = 0; this.lostRoll = 0;   // energy lost to landings/bumps and to rolling, as heights
+    this.spawn();
+    this.trail.push([this.ball.x, this.ball.y]);
+  }
+  spawn() {
+    // if a graph passes through the start marker, sit the ball on top of it
+    const b = this.ball;
+    if (this.level.v0) { resolve(b, this.curves, this.walls); return; }   // launched balls start in flight
+    let top = -Infinity, any = false, under = false;
+    for (const f of this.curves) {
+      const y0 = f(b.x);
+      if (y0 !== y0) continue;
+      any = true;
+      const s = (f(b.x + 0.01) - f(b.x - 0.01)) / 0.02;
+      const lift = BALL_R * (Number.isFinite(s) ? Math.min(3, Math.hypot(1, s)) : 1);
+      if (y0 > b.y - lift && y0 < b.y + Math.max(lift, 0.6)) top = Math.max(top, y0 + lift);
+      else if (y0 <= b.y - lift) under = true;
+    }
+    if (top > -Infinity) b.y = top;
+    else if (any && !under) this.startedBelow = true;
+    resolve(b, this.curves, this.walls);
+  }
+  end(status, reason) { this.status = status; this.reason = reason; }
+  step() {
+    if (this.status !== 'running') return;
+    const b = this.ball;
+    b.vy -= G * DT;
+    b.x += b.vx * DT; b.y += b.vy * DT;
+    const eA = reachY(b);
+    const c = resolve(b, this.curves, this.walls);
+    this.contact = c;
+    const eB = reachY(b);
+    this.lostHit += eA - eB;
+    if (c) {
+      this.touched = true;
+      const damp = 1 - ROLL * DT;
+      b.vx *= damp; b.vy *= damp;
+      this.lostRoll += eB - reachY(b);
+      b.spin = -(b.vx * c.ny - b.vy * c.nx) / BALL_R;
+    }
+    b.angle += b.spin * DT;
+    this.t += DT; this.steps++;
+    if (this.steps % 8 === 0) { this.trail.push([b.x, b.y]); if (this.trail.length > 3000) this.trail.shift(); }
+
+    const reach = TARGET_R + BALL_R;
+    for (let i = 0; i < this.targets.length; i++) {
+      const tg = this.targets[i];
+      if (!tg.hit && (b.x - tg.x) ** 2 + (b.y - tg.y) ** 2 < reach * reach) {
+        tg.hit = true; tg.t = this.t; this.events.push({ i, t: this.t });
+      }
+    }
+    const left = this.targets.filter(tg => !tg.hit);
+    if (!left.length) {
+      return this.end('solved', this.targets.length > 1
+        ? `All ${this.targets.length} targets reached in ${fmt(this.t)} s`
+        : `Target reached in ${fmt(this.t)} s`);
+    }
+    for (const hz of this.hazards) {
+      const cx = Math.max(hz.x0, Math.min(b.x, hz.x1)), cy = Math.max(hz.y0, Math.min(b.y, hz.y1));
+      if ((b.x - cx) ** 2 + (b.y - cy) ** 2 < (BALL_R * 0.8) ** 2) return this.end('missed', `The ball touched a red zone at ${pt(b.x, b.y)}`);
+    }
+    const { x0, x1, y0, y1 } = WORLD;
+    if (b.x < x0 - 0.5) return this.end('missed', `The ball rolled off the left edge at y = ${fmt(b.y, 1)}`);
+    if (b.x > x1 + 0.5) return this.end('missed', `The ball rolled off the right edge at y = ${fmt(b.y, 1)}`);
+    if (b.y < y0 - 0.5) {
+      return this.end('missed', this.startedBelow && !this.touched
+        ? `The ball started below your graph and fell away. At x = ${fmt(this.level.start[0])} your graph is above the start point`
+        : `The ball fell off the bottom at x = ${fmt(b.x, 1)}`);
+    }
+    if (b.y > y1 + 25) return this.end('missed', 'The ball flew off the top of the graph');
+    const v2 = b.vx * b.vx + b.vy * b.vy;
+    if (c && v2 < 0.0036) {
+      this.still += DT;
+      if (this.still > 0.8) return this.end('missed', `The ball came to rest at ${pt(b.x, b.y)}`);
+    } else this.still = 0;
+    const top = b.y + v2 / (2 * G) + 0.05;  // highest point the ball could still reach
+    if (left.every(tg => tg.y - reach > top)) {
+      const tg = left[0];
+      return this.end('missed', `Not enough height left to reach ${pt(tg.x, tg.y)}. The ball can only climb to y ≈ ${fmt(top - 0.05, 1)}; ` +
+        `it lost ${fmt(Math.max(0, this.lostHit), 2)} of height to landings and bumps and ${fmt(this.lostRoll, 2)} to rolling`);
+    }
+    // rocking in a valley: the ball keeps turning back and its swings stop getting wider.
+    // Only real swings count, so a ball that turns once and travels back over old ground is fine.
+    const hits = this.targets.length - left.length;
+    if (hits !== this.seenHits) { this.seenHits = hits; this.turns = []; this.sinceHit = this.t; }
+    const dir = b.vx > 0.05 ? 1 : b.vx < -0.05 ? -1 : 0;
+    if (dir && this.dir && dir !== this.dir) this.turns.push(b.x);
+    if (dir) this.dir = dir;
+    const tn = this.turns, n = tn.length;
+    if (n >= 4 && this.t - this.sinceHit > 3.5 &&
+        Math.abs(tn[n - 1] - tn[n - 2]) <= Math.abs(tn[n - 3] - tn[n - 4]) + 0.05) {
+      const a = Math.min(tn[n - 1], tn[n - 2]), z = Math.max(tn[n - 1], tn[n - 2]);
+      if (z - a < 0.3) return this.end('missed', `The ball got stuck at ${pt(b.x, b.y)}`);
+      return this.end('missed', `The ball got stuck rocking between x = ${fmt(a, 1)} and x = ${fmt(z, 1)}`);
+    }
+    if (this.t > TIME_LIMIT) return this.end('missed', `Time's up after ${TIME_LIMIT} s`);
+  }
+}
+/* ENGINE END */
+
+/* ================= UI ================= */
+const $ = id => document.getElementById(id);
+const cv = $('graph'), ctx = cv.getContext('2d');
+const rowsEl = $('rows');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const STORE_KEY = 'graphball.v2';
+const UI_FONT = '"Source Sans 3", "Segoe UI", system-ui, sans-serif';
+const PALETTE = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
+
+const state = {
+  level: 0, exprs: {}, best: {}, runs: {},
+  rows: [],              // { src, color, hidden, res, samples }
+  focus: 0,
+  sim: null, ghost: null, preview: null,
+  hover: null, viewKey: '',
+};
+const level = () => LEVELS[state.level];
+
+function loadStore() {
+  try {
+    const v2 = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (v2) return v2;
+    const v1 = JSON.parse(localStorage.getItem('graphball.v1') || 'null');   // earlier single-function version
+    if (v1) {
+      const exprs = {};
+      for (const [k, v] of Object.entries(v1.exprs || {})) exprs[k] = [String(v)];
+      return { level: v1.level, exprs, best: v1.best || {} };
+    }
+  } catch { /* storage unavailable */ }
+  return {};
+}
+const progressKey = b => JSON.stringify([b.level, b.exprs, b.best, b.runs]);
+const progressBody = () => ({ v: 2, level: state.level, exprs: state.exprs, best: state.best, runs: state.runs, savedAt: state.savedAt || 0 });
+function saveStore(soon) {
+  if (!booting) { state.savedAt = Date.now(); touched = true; }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(progressBody())); } catch { /* storage unavailable */ }
+  queueCloudSave(soon ? 300 : 1500);
+}
+
+/* Progress is kept in a private document under the viewer's own claude.ai account
+   (db: data/users/<id>/progress), so it survives reloads, new devices and new versions.
+   Browser storage only gives the first paint something to show while that loads. */
+let booting = true, touched = false;
+const cloud = { ref: null, saving: false, again: false, timer: 0, first: true, lastKey: '' };
+function setSaveNote(where) {
+  const el = $('saveNote');
+  el.textContent = where === 'account' ? 'Progress is saved to your claude.ai account'
+    : where === 'loading' ? 'Loading your saved progress…'
+    : where === 'stale' ? 'Can’t reach your saved progress right now. Using this browser’s copy.'
+    : 'Progress is saved in this browser';
+}
+function queueCloudSave(delay) {
+  if (!cloud.ref) return;
+  clearTimeout(cloud.timer);
+  cloud.timer = setTimeout(flushCloud, delay);
+}
+async function flushCloud(retried) {
+  if (!cloud.ref) return;
+  if (cloud.saving) { cloud.again = true; return; }        // one write at a time
+  const body = progressBody();
+  const key = progressKey(body);
+  if (key === cloud.lastKey) return;                       // nothing changed since the last save
+  cloud.saving = true;
+  try {
+    await cloud.ref.set(JSON.parse(JSON.stringify(body)));
+    cloud.lastKey = key;
+    setSaveNote('account');
+  } catch (e) {
+    const code = e && e.code;
+    if (code === 'unavailable' && !retried) { cloud.saving = false; setTimeout(() => flushCloud(true), 800 + Math.random() * 1200); return; }
+    if (code === 'invalid_argument' || code === 'revoked' || code === 'not_granted' || code === 'capability_disabled') { cloud.ref = null; setSaveNote('browser'); }
+  } finally {
+    cloud.saving = false;
+  }
+  if (cloud.again) { cloud.again = false; flushCloud(); }
+}
+
+// merge what the account holds into what this page has; a solve is never lost
+function mergeRemote(d) {
+  let changed = false, localAhead = false;
+  const rb = (d && d.best) || {};
+  for (const [k, v] of Object.entries(rb)) {
+    if (typeof v === 'number' && (state.best[k] == null || v < state.best[k])) { state.best[k] = v; changed = true; }
+  }
+  for (const [k, v] of Object.entries(state.best)) if (rb[k] == null || v < rb[k]) localAhead = true;
+  const rr = (d && d.runs) || {};
+  for (const [k, v] of Object.entries(rr)) if (typeof v === 'number' && v > (state.runs[k] || 0)) { state.runs[k] = v; changed = true; }
+  if (cloud.first) {
+    const remoteNewer = d && (d.savedAt || 0) > (state.savedAt || 0);
+    if (remoteNewer && !touched) {
+      // the account copy is newer than this browser's: resume where the player left off
+      state.exprs = Object.assign({}, state.exprs, d.exprs || {});
+      state.savedAt = d.savedAt;
+      if (!state.sim) {
+        let lvl = Number.isInteger(d.level) ? d.level : state.level;
+        if (!isUnlocked(lvl)) lvl = Math.max(0, LEVELS.findIndex((_, k) => !isSolved(k)));
+        booting = true; loadLevel(lvl); booting = false;
+      }
+      changed = true;
+    } else if (!d || !remoteNewer) localAhead = true;
+  }
+  cloud.first = false;
+  if (changed) {
+    renderNav(); renderNote(); renderTally();
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(progressBody())); } catch { /* storage unavailable */ }
+  }
+  if (localAhead) queueCloudSave(300);
+  else cloud.lastKey = progressKey(progressBody());        // already in step with the account copy
+}
+
+async function connectCloud() {
+  const use = window.claude && window.claude.use;
+  if (typeof use !== 'function') { setSaveNote('browser'); return; }
+  setSaveNote('loading');
+  try {
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    const id = db && user ? await user.id() : null;
+    if (!id) { setSaveNote('browser'); return; }
+    const ref = db.collection('data/users/' + id).doc('progress');
+    let heard = false;
+    const timer = setTimeout(() => { if (!heard) setSaveNote('stale'); }, 10000);
+    ref.onSnapshot(snap => {
+      if (!cloud.ref) cloud.ref = ref;
+      if (snap.metadata.hasPendingWrites) return;          // our own write, not news
+      if (!snap.metadata.fromCache) { heard = true; clearTimeout(timer); setSaveNote('account'); }
+      mergeRemote(snap.exists ? snap.data() : null);
+    }, () => { clearTimeout(timer); cloud.ref = null; setSaveNote('browser'); });
+  } catch { setSaveNote('browser'); }
+}
+
+/* colours from the CSS tokens */
+const C = {};
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  ['bg', 'outside', 'line', 'ink', 'ink-2', 'muted', 'ok', 'err', 'wall', 'wall-edge', 'red', 'red-fill', ...PALETTE].forEach(k => { C[k] = cs.getPropertyValue('--' + k).trim(); });
+}
+function alpha(hex, a) {
+  let h = hex.replace('#', '');
+  if (h.length === 3) h = h.split('').map(c => c + c).join('');
+  const n = parseInt(h, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+/* ---- view: fit the playfield into the pane with square units ---- */
+let W = 0, Hc = 0, dpr = 1, stripe = null;
+function resize() {
+  const r = cv.getBoundingClientRect();
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = r.width; Hc = r.height;
+  cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(Hc * dpr));
+  stripe = null;
+}
+new ResizeObserver(resize).observe(cv);
+
+function view() {
+  const { x0, x1, y0, y1 } = WORLD;
+  const pad = W > 700 ? 18 : 0;
+  const s = Math.max(1, Math.min((W - 2 * pad) / (x1 - x0), (Hc - 2 * pad) / (y1 - y0)));
+  const cx = W / 2 - ((x0 + x1) / 2) * s, cy = Hc / 2 + ((y0 + y1) / 2) * s;
+  return {
+    s, sx: x => cx + x * s, sy: y => cy - y * s,
+    wx: X => (X - cx) / s, wy: Y => (cy - Y) / s,
+    vx0: -cx / s, vx1: (W - cx) / s,
+  };
+}
+
+function hatch(color) {
+  const s = 9, p = document.createElement('canvas');
+  p.width = p.height = s;
+  const g = p.getContext('2d');
+  g.strokeStyle = color; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(0, s); g.lineTo(s, 0); g.moveTo(-1, 1); g.lineTo(1, -1); g.moveTo(s - 1, s + 1); g.lineTo(s + 1, s - 1); g.stroke();
+  return ctx.createPattern(p, 'repeat');
+}
+function stripePattern() {
+  if (!stripe) stripe = { grey: hatch(alpha(C.muted, 0.32)), red: hatch(alpha(C.red, 0.45)) };
+  return stripe;
+}
+
+function sampleRow(row, v) {
+  const curve = makeCurve(row.res.fn, level());
+  const i0 = Math.floor(v.vx0 / H) - 1, i1 = Math.ceil(v.vx1 / H) + 1;
+  const ys = new Float64Array(i1 - i0 + 1);
+  for (let i = i0; i <= i1; i++) ys[i - i0] = curve(i * H);
+  row.samples = { i0, ys };
+  row.curve = curve;
+}
+const liveRows = () => state.rows.filter(r => !r.hidden && r.res && r.res.ok && !r.res.empty);
+
+/* ---- drawing ---- */
+function haloText(text, x, y, color) {
+  ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.92)';
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color; ctx.fillText(text, x, y);
+}
+
+function draw(time) {
+  if (!W || !Hc) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const v = view();
+  const { x0, x1, y0, y1 } = WORLD;
+  const { sx, sy, s } = v;
+  const small = W < 560;
+  const lv = level();
+
+  const key = `${W}x${Hc}`;
+  if (key !== state.viewKey) { state.viewKey = key; for (const r of liveRows()) sampleRow(r, v); }
+
+  ctx.fillStyle = C.outside; ctx.fillRect(0, 0, W, Hc);
+  const PX0 = sx(x0), PX1 = sx(x1), PY0 = sy(y1), PY1 = sy(y0);
+  ctx.fillStyle = C.bg; ctx.fillRect(PX0, PY0, PX1 - PX0, PY1 - PY0);
+
+  // rectangles in screen space, clipped to the playfield
+  const box = r => {
+    const X0 = Math.max(PX0, sx(r.x0)), X1 = Math.min(PX1, sx(r.x1));
+    const Y0 = Math.max(PY0, sy(r.y1)), Y1 = Math.min(PY1, sy(r.y0));
+    return X1 > X0 && Y1 > Y0 ? { X: X0, Y: Y0, w: X1 - X0, h: Y1 - Y0 } : null;
+  };
+  const pats = stripePattern();
+
+  // no-graph zones: hatched grey
+  for (const r of lv.noGraphR) {
+    const b = box(r);
+    if (!b) continue;
+    ctx.fillStyle = pats.grey; ctx.fillRect(b.X, b.Y, b.w, b.h);
+    ctx.strokeStyle = alpha(C.muted, 0.45); ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+    ctx.strokeRect(b.X + 0.5, b.Y + 0.5, b.w - 1, b.h - 1); ctx.setLineDash([]);
+    if (b.w > 70 && b.h > 30) {
+      ctx.font = `italic ${small ? 11 : 13}px ${UI_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      haloText('no graph', b.X + b.w / 2, b.Y + b.h - 7, C.muted);
+    }
+  }
+
+  // red zones: one filled shape, so a tunnel built from many strips has no seams
+  if (lv.hazardsR.length) {
+    ctx.beginPath();
+    for (const r of lv.hazardsR) { const b = box(r); if (b) ctx.rect(b.X, b.Y, b.w, b.h); }
+    ctx.fillStyle = C['red-fill']; ctx.fill();
+    ctx.fillStyle = pats.red; ctx.fill();
+  }
+
+  // axes, ticks and labels (no grid)
+  const ax = Math.round(sx(0)) + 0.5, ay = Math.round(sy(0)) + 0.5;
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.25;
+  ctx.beginPath(); ctx.moveTo(0, ay); ctx.lineTo(W, ay); ctx.moveTo(ax, 0); ctx.lineTo(ax, Hc); ctx.stroke();
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = x0; x <= x1; x++) if (x) { const X = Math.round(sx(x)) + 0.5; ctx.moveTo(X, ay - 3); ctx.lineTo(X, ay + 3); }
+  for (let y = y0; y <= y1; y++) if (y) { const Y = Math.round(sy(y)) + 0.5; ctx.moveTo(ax - 3, Y); ctx.lineTo(ax + 3, Y); }
+  ctx.stroke();
+  ctx.font = `${small ? 10.5 : 13}px ${UI_FONT}`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  const step = s < 22 ? 4 : 2;
+  for (let x = Math.ceil((x0 + 0.5) / step) * step; x < x1; x += step) if (x) haloText(fmt(x), sx(x), ay + 6, C['ink-2']);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let y = y0 + 2; y < y1; y += 2) if (y) haloText(fmt(y), ax - 7, sy(y), C['ink-2']);
+  ctx.textBaseline = 'top'; haloText('0', ax - 6, ay + 6, C['ink-2']);
+  ctx.font = `italic ${small ? 13 : 16}px "Source Serif 4", Georgia, serif`;
+  ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; haloText('x', W - 8, ay - 5, C.ink);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top'; haloText('y', ax + 8, 6, C.ink);
+
+  // previous run, as a faint dotted path
+  if (state.ghost && state.ghost.length > 1) {
+    ctx.strokeStyle = alpha(C.muted, 0.55); ctx.lineWidth = 1.5; ctx.setLineDash([1, 5]); ctx.lineCap = 'round';
+    ctx.beginPath();
+    state.ghost.forEach(([x, y], i) => (i ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y))));
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  // the player's functions
+  const lim = Y => Math.max(-4 * Hc, Math.min(5 * Hc, Y));
+  for (const r of liveRows()) {
+    if (!r.samples) sampleRow(r, v);
+    const { i0, ys } = r.samples;
+    ctx.beginPath();
+    let prev = NaN;
+    for (let k = 0; k < ys.length; k++) {
+      const y = ys[k];
+      if (y !== y) { prev = NaN; continue; }
+      const X = sx((i0 + k) * H), Y = lim(sy(y));
+      if (prev === prev && Math.abs(y - prev) <= JUMP) ctx.lineTo(X, Y); else ctx.moveTo(X, Y);
+      prev = y;
+    }
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = C[r.color]; ctx.lineWidth = 2.75; ctx.stroke();
+  }
+
+  const labelFont = `600 ${small ? 11 : 13}px ${UI_FONT}`;
+
+  // walls: solid blocks, drawn over the graphs (graphs are cut inside them anyway)
+  for (const r of lv.wallsR) {
+    const b = box(r);
+    if (!b) continue;
+    ctx.fillStyle = C.wall; ctx.fillRect(b.X, b.Y, b.w, b.h);
+    ctx.strokeStyle = C['wall-edge']; ctx.lineWidth = 1; ctx.strokeRect(b.X + 0.5, b.Y + 0.5, b.w - 1, b.h - 1);
+  }
+
+  // start marker, or a cannon for launched levels
+  const [stx, sty] = lv.start;
+  if (lv.v0) {
+    const sp = Math.hypot(lv.v0[0], lv.v0[1]), dx = lv.v0[0] / sp, dy = lv.v0[1] / sp;
+    const at = k => [sx(stx + dx * k), sy(sty + dy * k)];
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = C['ink-2']; ctx.lineWidth = 0.5 * s;
+    ctx.beginPath(); ctx.moveTo(...at(-0.9)); ctx.lineTo(...at(-0.05)); ctx.stroke();
+    ctx.fillStyle = C['ink-2']; ctx.beginPath(); ctx.arc(...at(-0.9), 0.36 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = alpha(C.ink, 0.45); ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(...at(0.55)); ctx.lineTo(...at(1.7)); ctx.stroke(); ctx.setLineDash([]);
+    const [hx, hy] = at(1.85), ang = Math.atan2(-dy, dx);
+    ctx.fillStyle = alpha(C.ink, 0.55); ctx.beginPath();
+    ctx.moveTo(hx, hy); ctx.lineTo(hx - 9 * Math.cos(ang - 0.45), hy - 9 * Math.sin(ang - 0.45)); ctx.lineTo(hx - 9 * Math.cos(ang + 0.45), hy - 9 * Math.sin(ang + 0.45));
+    ctx.closePath(); ctx.fill();
+    ctx.font = labelFont; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    haloText(`cannon ${pt(stx, sty)}`, sx(stx) + 0.55 * s, sy(sty) + 0.2 * s, C['ink-2']);
+  } else {
+    ctx.strokeStyle = C.muted; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.arc(sx(stx), sy(sty), (BALL_R + 0.16) * s, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.font = labelFont; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    haloText(`start ${pt(stx, sty)}`, sx(stx) - (BALL_R + 0.16) * s, sy(sty) + (BALL_R + 0.16) * s + 5, C['ink-2']);
+  }
+
+  // targets: ink bullseyes
+  const sim = state.sim;
+  const targets = sim ? sim.targets : lv.targets.map(([x, y]) => ({ x, y, hit: false }));
+  const R = TARGET_R * s;
+  targets.forEach((tg, i) => {
+    const X = sx(tg.x), Y = sy(tg.y);
+    if (tg.hit) {
+      ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(X, Y, R, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.75, R * 0.14); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(X - R * 0.38, Y + R * 0.02); ctx.lineTo(X - R * 0.1, Y + R * 0.3); ctx.lineTo(X + R * 0.42, Y - R * 0.28); ctx.stroke();
+    } else {
+      if (!reduceMotion) {
+        const ph = (time * 0.6 + i * 0.33) % 1;
+        ctx.strokeStyle = alpha(C.ink, (1 - ph) * 0.3); ctx.lineWidth = 1.25;
+        ctx.beginPath(); ctx.arc(X, Y, R * (1 + ph * 0.9), 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = C.bg; ctx.beginPath(); ctx.arc(X, Y, R, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 2.25; ctx.stroke();
+      ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X, Y, R * 0.52, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(X, Y, Math.max(2, R * 0.16), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.font = labelFont;
+    const label = pt(tg.x, tg.y);
+    const lw = ctx.measureText(label).width;
+    const right = X + R + 7 + lw < W - 4;
+    ctx.textAlign = right ? 'left' : 'right'; ctx.textBaseline = 'middle';
+    haloText(label, right ? X + R + 7 : X - R - 7, Y - R * 0.95, tg.hit ? C.muted : C.ink);
+  });
+
+  // ball trail
+  if (sim) {
+    const tr = sim.trail;
+    if (sim.status === 'running') {
+      const n = Math.min(36, tr.length);
+      for (let k = 0; k < n; k++) {
+        const [x, y] = tr[tr.length - n + k];
+        ctx.fillStyle = alpha(C.ink, (k / n) * 0.22);
+        ctx.beginPath(); ctx.arc(sx(x), sy(y), 1.25 + (k / n) * 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (tr.length > 1) {
+      ctx.strokeStyle = alpha(C.ink, 0.35); ctx.lineWidth = 1.5; ctx.setLineDash([1, 5]); ctx.lineCap = 'round';
+      ctx.beginPath(); tr.forEach(([x, y], i) => (i ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y)))); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  // ball: glossy ink sphere with a white marker that shows its spin
+  const ballSim = sim || state.preview;
+  const b = ballSim ? ballSim.ball : { x: stx, y: sty, angle: 0 };
+  const bx = sx(b.x), by = sy(b.y), br = BALL_R * s;
+  ctx.save();
+  ctx.shadowColor = 'rgba(28,34,48,.28)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+  const grad = ctx.createRadialGradient(bx - br * 0.38, by - br * 0.42, br * 0.05, bx, by, br);
+  grad.addColorStop(0, '#9aa3b5'); grad.addColorStop(0.35, '#3a4256'); grad.addColorStop(1, C.ink);
+  ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = 'rgba(255,255,255,.9)';
+  ctx.beginPath(); ctx.arc(bx + Math.cos(b.angle) * br * 0.58, by - Math.sin(b.angle) * br * 0.58, Math.max(1.3, br * 0.16), 0, Math.PI * 2); ctx.fill();
+
+  // hover: the point on the nearest curve, labelled like a graphing calculator
+  if (state.hover) {
+    const { X, Y } = state.hover;
+    const hx = v.wx(X);
+    let best = null;
+    for (const r of liveRows()) {
+      const fy = r.curve ? r.curve(hx) : NaN;
+      if (fy !== fy) continue;
+      const d = Math.abs(sy(fy) - Y);
+      if (d < 16 && (!best || d < best.d)) best = { d, y: fy, color: C[r.color] };
+    }
+    if (best) {
+      const PX = sx(hx), PY = sy(best.y);
+      ctx.fillStyle = C.bg; ctx.beginPath(); ctx.arc(PX, PY, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = best.color; ctx.beginPath(); ctx.arc(PX, PY, 4, 0, Math.PI * 2); ctx.fill();
+      const text = pt(hx, best.y).replace(/\.0(?=[,)])/g, '');
+      ctx.font = `${small ? 12 : 14}px ${UI_FONT}`;
+      const tw = ctx.measureText(text).width + 14;
+      let tx = PX + 10, ty = PY - 30;
+      if (tx + tw > W - 4) tx = PX - 10 - tw;
+      if (ty < 4) ty = PY + 10;
+      ctx.save();
+      ctx.shadowColor = 'rgba(28,34,48,.18)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 1;
+      ctx.fillStyle = C.bg; roundRect(tx, ty, tw, 22, 5); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = C.line; ctx.lineWidth = 1; roundRect(tx + 0.5, ty + 0.5, tw - 1, 21, 5); ctx.stroke();
+      ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, tx + 7, ty + 11.5);
+    }
+  }
+}
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+/* ---- expression list ---- */
+function nextColor() {
+  const used = new Set(state.rows.map(r => r.color));
+  return PALETTE.find(c => !used.has(c)) || PALETTE[state.rows.length % PALETTE.length];
+}
+
+function compileRow(row) {
+  row.res = compile(row.src);
+  row.samples = null; row.curve = null;
+  if (row.res.ok && !row.res.empty && W) sampleRow(row, view());
+}
+
+function renderRows(focusIndex) {
+  rowsEl.replaceChildren();
+  state.rows.forEach((row, i) => {
+    const li = document.createElement('li');
+    li.className = 'row';
+    li.style.setProperty('--c', `var(--${row.color})`);
+
+    const gut = document.createElement('div'); gut.className = 'gutter';
+    const idx = document.createElement('span'); idx.className = 'idx'; idx.textContent = i + 1;
+    const sw = document.createElement('button'); sw.type = 'button'; sw.className = 'swatch';
+    sw.addEventListener('click', () => { row.hidden = !row.hidden; afterChange(); updateRow(i); });
+    gut.append(idx, sw);
+
+    const cell = document.createElement('div'); cell.className = 'cell';
+    const line = document.createElement('div'); line.className = 'line';
+    const yeq = document.createElement('label'); yeq.className = 'yeq'; yeq.htmlFor = `expr-${i}`;
+    yeq.innerHTML = 'y <span>=</span>';
+    const inp = document.createElement('input');
+    inp.className = 'expr'; inp.id = `expr-${i}`; inp.type = 'text';
+    inp.spellcheck = false; inp.autocomplete = 'off';
+    inp.setAttribute('autocapitalize', 'off'); inp.setAttribute('autocorrect', 'off');
+    inp.setAttribute('aria-label', `Function ${i + 1}`);
+    inp.placeholder = i === 0 ? 'type a function of x' : 'another function';
+    inp.value = row.src;
+    inp.addEventListener('input', () => { row.src = inp.value; compileRow(row); updateRow(i); afterChange(); });
+    inp.addEventListener('focus', () => { state.focus = i; });
+    inp.addEventListener('keydown', e => onRowKey(e, i, inp));
+    line.append(yeq, inp);
+    const err = document.createElement('div'); err.className = 'err'; err.id = `err-${i}`; err.hidden = true;
+    inp.setAttribute('aria-describedby', err.id);
+    cell.append(line, err);
+
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'del';
+    del.setAttribute('aria-label', `Delete function ${i + 1}`); del.textContent = '×';
+    del.addEventListener('click', () => deleteRow(i));
+
+    li.append(gut, cell, del);
+    rowsEl.append(li);
+    row.el = { li, sw, inp, err };
+    updateRow(i);
+  });
+  const full = state.rows.length >= maxRows();
+  $('addRow').hidden = full; $('addBtn').disabled = full;
+  $('addRow').lastChild.textContent = level().maxLines ? `Add a function (${maxRows() - state.rows.length} left on this level)` : 'Add a function';
+  if (focusIndex != null && state.rows[focusIndex]) {
+    const inp = state.rows[focusIndex].el.inp;
+    inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+  }
+}
+
+function updateRow(i) {
+  const row = state.rows[i];
+  if (!row || !row.el) return;
+  const { sw, err } = row.el;
+  const bad = row.res && !row.res.ok;
+  sw.classList.toggle('bad', bad);
+  sw.setAttribute('aria-pressed', row.hidden ? 'false' : 'true');
+  sw.setAttribute('aria-label', bad ? `Function ${i + 1} has an error` : row.hidden ? `Show function ${i + 1}` : `Hide function ${i + 1}`);
+  sw.title = bad ? row.res.error.msg : row.hidden ? 'Hidden: the ball ignores this line. Click to show.' : 'Click to hide this line';
+  err.hidden = !bad;
+  err.textContent = bad ? cap(row.res.error.msg) : '';
+}
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+function addRow(at, src = '') {
+  if (state.rows.length >= maxRows()) return;
+  const row = { src, color: nextColor(), hidden: false };
+  compileRow(row);
+  const i = at == null ? state.rows.length : at;
+  state.rows.splice(i, 0, row);
+  renderRows(i); afterChange();
+}
+function deleteRow(i, focusPrev) {
+  if (state.rows.length <= 1) {               // keep one line, just clear it
+    state.rows[0].src = ''; compileRow(state.rows[0]); renderRows(0); afterChange(); return;
+  }
+  state.rows.splice(i, 1);
+  renderRows(focusPrev ? Math.max(0, i - 1) : Math.min(i, state.rows.length - 1)); afterChange();
+}
+function onRowKey(e, i, inp) {
+  if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); addRow(i + 1); }
+  else if (e.key === 'Enter') { e.preventDefault(); run(); }
+  else if (e.key === 'Escape') { e.preventDefault(); reset(); }
+  else if (e.key === 'Backspace' && !inp.value && state.rows.length > 1) { e.preventDefault(); deleteRow(i, true); }
+  else if (e.key === 'ArrowUp' && i > 0) { e.preventDefault(); state.rows[i - 1].el.inp.focus(); }
+  else if (e.key === 'ArrowDown' && i < state.rows.length - 1) { e.preventDefault(); state.rows[i + 1].el.inp.focus(); }
+}
+
+// any change to the functions: rebuild the preview, cancel a run, save
+function afterChange() {
+  const lv = level();
+  state.exprs[lv.id] = state.rows.map(r => r.src);
+  state.preview = new Sim(lv, liveRows().map(r => r.res.fn));
+  if (state.sim) { state.ghost = state.sim.trail.slice(); state.sim = null; }
+  hideCard(); setPill('idle'); renderTally();
+  saveStore();
+}
+
+function totalChars() { return liveRows().reduce((n, r) => n + r.res.chars, 0); }
+function renderTally() {
+  const lv = level(), best = state.best[lv.id], n = totalChars();
+  const el = $('tally');
+  el.replaceChildren();
+  const b = document.createElement('b'); b.textContent = `${n} character${n === 1 ? '' : 's'}`;
+  el.append(b, document.createTextNode(` · par ${lv.par}`));
+  if (best != null) el.append(document.createTextNode(` · your best ${best}${best <= lv.par ? ' ★' : ''}`));
+}
+
+const levelCode = i => `${LEVELS[i].group + 1}-${LEVELS.filter((l, k) => k < i && l.group === LEVELS[i].group).length + 1}`;
+const isSolved = i => state.best[LEVELS[i].id] != null;
+// a level is open once it is solved or every level before it is solved
+function isUnlocked(i) {
+  if (i < 0 || i >= LEVELS.length) return false;
+  if (isSolved(i)) return true;
+  for (let k = 0; k < i; k++) if (!isSolved(k)) return false;
+  return true;
+}
+const maxRows = () => Math.min(MAX_ROWS, level().maxLines || MAX_ROWS);
+
+function renderNote() {
+  const lv = level(), id = lv.id;
+  $('noteTitle').textContent = `Level ${levelCode(state.level)} · ${lv.name}`;
+  $('noteGoal').textContent = lv.goal;
+
+  const items = [];
+  if (lv.v0) items.push(['cannon', 'The ball is fired from a cannon']);
+  if (lv.wallsR.length) items.push(['wall', 'Walls are solid']);
+  if (lv.noGraphR.length) items.push(['hole', 'No graph in hatched areas']);
+  if (lv.hazardsR.length) items.push(['red', 'Don’t touch red']);
+  if (lv.maxLines) items.push(['lines', lv.maxLines === 1 ? 'One line only' : `At most ${lv.maxLines} lines`]);
+  const legend = $('legend');
+  legend.replaceChildren(...items.map(([k, text]) => {
+    const li = document.createElement('li');
+    const sw = document.createElement('span'); sw.className = `sw ${k}`; sw.setAttribute('aria-hidden', 'true');
+    li.append(sw, document.createTextNode(text));
+    return li;
+  }));
+  legend.hidden = !items.length;
+
+  const el = $('noteHint'), runs = state.runs[id] || 0;
+  if (state.best[id] != null || runs >= 2) {
+    el.className = 'note-hint';
+    el.textContent = `Hint: ${lv.hint}`;
+  } else {
+    el.className = 'note-hint locked';
+    const n = 2 - runs;
+    el.textContent = `A hint appears after ${n} more run${n === 1 ? '' : 's'}.`;
+  }
+}
+
+const LOCK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+const NEXT_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function renderNav() {
+  const i = state.level, lv = level();
+  $('lvNum').textContent = `Level ${levelCode(i)}`;
+  $('lvGroup').textContent = GROUPS[lv.group].name;
+  $('prevBtn').disabled = i === 0;
+  const next = $('nextBtn'), open = isUnlocked(i + 1), last = i === LEVELS.length - 1;
+  next.disabled = !open;
+  next.innerHTML = open || last ? NEXT_SVG : LOCK_SVG;
+  next.setAttribute('aria-label', last ? 'This is the last level' : open ? 'Next level' : 'Next level is locked until you solve this one');
+  next.title = last ? 'This is the last level' : open ? `Next: ${LEVELS[i + 1].name}` : 'Solve this level to unlock the next one';
+  $('solvedCount').textContent = `${LEVELS.filter((_, k) => isSolved(k)).length}/${LEVELS.length}`;
+  if (!$('menu').hidden) renderMenu();
+}
+
+function renderMenu() {
+  const menu = $('menu');
+  menu.replaceChildren(...GROUPS.map((g, gi) => {
+    const box = document.createElement('div'); box.className = 'menu-group';
+    const head = document.createElement('div'); head.className = 'menu-head';
+    const b = document.createElement('b'); b.textContent = `${gi + 1} · ${g.name}`;
+    const idx = LEVELS.map((l, k) => k).filter(k => LEVELS[k].group === gi);
+    const sp = document.createElement('span'); sp.textContent = `${idx.filter(isSolved).length}/${idx.length} solved`;
+    head.append(b, sp);
+    const row = document.createElement('div'); row.className = 'menu-row';
+    idx.forEach((k, n) => {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'mlv' + (isSolved(k) ? ' done' : '');
+      const open = isUnlocked(k);
+      btn.disabled = !open;
+      if (k === state.level) btn.setAttribute('aria-current', 'true');
+      if (open) btn.textContent = n + 1; else btn.innerHTML = LOCK_SVG;
+      btn.title = open ? `${levelCode(k)} ${LEVELS[k].name}` : `${levelCode(k)} is locked`;
+      btn.setAttribute('aria-label', `Level ${levelCode(k)}, ${open ? LEVELS[k].name : 'locked'}${isSolved(k) ? ', solved' : ''}`);
+      btn.addEventListener('click', () => { closeMenu(); loadLevel(k); });
+      row.append(btn);
+    });
+    box.append(head, row);
+    return box;
+  }));
+}
+function openMenu() { renderMenu(); $('menu').hidden = false; $('lvLabel').setAttribute('aria-expanded', 'true'); }
+function closeMenu() { $('menu').hidden = true; $('lvLabel').setAttribute('aria-expanded', 'false'); }
+
+/* ---- run status ---- */
+function setPill(s, text) {
+  const el = $('pill');
+  el.dataset.s = s;
+  el.hidden = s === 'solved';
+  $('pillText').textContent = text || (s === 'idle' ? 'Press Run to drop the ball' : '');
+}
+function hideCard() { $('card').hidden = true; }
+function showCard(sim) {
+  const lv = level(), el = $('card');
+  const chars = sim.chars;
+  const next = state.level + 1 < LEVELS.length ? state.level + 1 : -1;
+  const allDone = LEVELS.every(l => state.best[l.id] != null);
+  const newGroup = next >= 0 && LEVELS[next].group !== lv.group;
+  el.replaceChildren();
+  const t = document.createElement('div'); t.className = 't';
+  const h = document.createElement('b'); h.textContent = allDone && next < 0 ? 'Every level solved' : `${lv.name} solved`;
+  const sub = document.createElement('span');
+  sub.textContent = `${chars} character${chars === 1 ? '' : 's'} · ${chars <= lv.par ? 'at or under par ★' : `par is ${lv.par}`} · ${fmt(sim.t)} s`;
+  t.append(h, sub);
+  const acts = document.createElement('div'); acts.className = 'acts';
+  if (next >= 0) {
+    const nb = document.createElement('button'); nb.type = 'button'; nb.className = 'btn run';
+    nb.textContent = newGroup ? `On to ${GROUPS[LEVELS[next].group].name} →` : 'Next level →';
+    nb.addEventListener('click', () => loadLevel(next));
+    acts.append(nb);
+  }
+  const kb = document.createElement('button'); kb.type = 'button'; kb.className = 'btn';
+  kb.textContent = chars <= lv.par ? 'Keep playing' : 'Try it shorter';
+  kb.addEventListener('click', () => { hideCard(); setPill('idle'); const r = state.rows[state.focus] || state.rows[0]; r.el.inp.focus(); });
+  acts.append(kb);
+  el.append(t, acts);
+  el.hidden = false;
+}
+
+/* ---- game flow ---- */
+let acc = 0;
+function run() {
+  const lv = level();
+  hideCard();
+  const bad = state.rows.findIndex(r => !r.hidden && r.res && !r.res.ok);
+  if (bad >= 0) {
+    setPill('error', `Fix line ${bad + 1} first: ${state.rows[bad].res.error.msg}`);
+    state.rows[bad].el.inp.focus();
+    return;
+  }
+  const live = liveRows();
+  if (!live.length) { setPill('error', 'Type a function of x first'); state.rows[0].el.inp.focus(); return; }
+  if (state.sim) state.ghost = state.sim.trail.slice();
+  const sim = new Sim(lv, live.map(r => r.res.fn));
+  sim.chars = totalChars();
+  state.sim = sim;
+  state.runs[lv.id] = (state.runs[lv.id] || 0) + 1;
+  acc = 0;
+  setPill('running', 'Rolling · 0 s');
+}
+
+function finish(sim) {
+  const lv = level();
+  if (sim.status === 'solved') {
+    const prev = state.best[lv.id];
+    if (prev == null || sim.chars < prev) state.best[lv.id] = sim.chars;
+    saveStore(true); renderNav(); renderTally();
+    setPill('solved'); showCard(sim);
+  } else {
+    setPill('missed', sim.reason);
+  }
+  renderNote();
+}
+
+function reset() {
+  if (state.sim) { state.ghost = state.sim.trail.slice(); state.sim = null; }
+  hideCard(); setPill('idle');
+}
+
+function loadLevel(i) {
+  i = Math.max(0, Math.min(LEVELS.length - 1, i | 0));
+  if (!isUnlocked(i)) return;
+  state.level = i;
+  closeMenu();
+  const lv = level();
+  state.sim = null; state.ghost = null; state.focus = 0;
+  const srcs = state.exprs[lv.id] && state.exprs[lv.id].length ? state.exprs[lv.id] : [lv.starter];
+  state.rows = [];
+  for (const src of srcs.slice(0, maxRows())) { const row = { src, color: nextColor(), hidden: false }; compileRow(row); state.rows.push(row); }
+  cv.setAttribute('aria-label', `Graph for level ${levelCode(state.level)}: the ball starts at ${pt(...lv.start)}; ${lv.targets.length > 1 ? 'targets' : 'target'} at ${lv.targets.map(t => pt(...t)).join(', ')}`);
+  renderRows(); renderNav(); renderNote(); afterChange();
+}
+
+/* ---- loop ---- */
+let lastT = performance.now(), lastShown = -1;
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  const sim = state.sim;
+  if (sim && sim.status === 'running') {
+    acc += dt;
+    let n = 0;
+    while (acc >= DT && n < 120 && sim.status === 'running') { sim.step(); acc -= DT; n++; }
+    sim.events.length = 0;
+    if (sim.status !== 'running') finish(sim);
+    else {
+      const shown = Math.floor(sim.t * 10);
+      if (shown !== lastShown) {
+        lastShown = shown;
+        const hit = sim.targets.filter(t => t.hit).length;
+        setPill('running', `Rolling · ${(shown / 10).toFixed(1)} s · can climb to y ≈ ${fmt(reachY(sim.ball), 1)}${sim.targets.length > 1 ? ` · ${hit}/${sim.targets.length} targets` : ''}`);
+      }
+    }
+  }
+  draw(now / 1000);
+  requestAnimationFrame(frame);
+}
+
+/* ---- wiring ---- */
+const KEYS = [
+  ['x', 'x', true], ['x²', '^2'], ['^', '^'], ['÷', '/'], ['(', '('], [')', ')'],
+  ['sin', 'sin()'], ['cos', 'cos()'], ['tanh', 'tanh()'], ['√', 'sqrt()'], ['|a|', 'abs()'], ['π', 'π', true], ['{ }', ' {x < 0}'],
+];
+function insertText(text) {
+  const row = state.rows[state.focus] || state.rows[0];
+  const inp = row.el.inp;
+  const s = inp.selectionStart ?? inp.value.length, e = inp.selectionEnd ?? s;
+  inp.setRangeText(text, s, e, 'end');
+  const caret = text.endsWith('()') ? s + text.length - 1 : s + text.length;
+  inp.focus();
+  inp.setSelectionRange(caret, caret);
+  row.src = inp.value; compileRow(row); updateRow(state.rows.indexOf(row)); afterChange();
+}
+function renderKeys() {
+  const box = $('keys');
+  for (const [label, text, math] of KEYS) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'key' + (math ? ' m' : ''); b.textContent = label;
+    b.setAttribute('aria-label', `insert ${text.trim()}`);
+    b.addEventListener('mousedown', e => e.preventDefault());   // keep the caret where it is
+    b.addEventListener('click', () => insertText(text));
+    box.append(b);
+  }
+}
+
+$('runBtn').addEventListener('click', run);
+$('prevBtn').addEventListener('click', () => loadLevel(state.level - 1));
+$('nextBtn').addEventListener('click', () => loadLevel(state.level + 1));
+$('lvLabel').addEventListener('click', e => { e.stopPropagation(); $('menu').hidden ? openMenu() : closeMenu(); });
+$('menu').addEventListener('click', e => e.stopPropagation());
+document.addEventListener('click', () => { if (!$('menu').hidden) closeMenu(); });
+$('resetBtn').addEventListener('click', reset);
+$('addBtn').addEventListener('click', () => addRow());
+$('addRow').addEventListener('click', () => addRow());
+document.addEventListener('keydown', e => {
+  if (e.target.classList && e.target.classList.contains('expr')) return;
+  if (e.key === 'Escape') { if (!$('menu').hidden) { closeMenu(); $('lvLabel').focus(); } else reset(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') run();
+});
+
+function hoverAt(e) {
+  const r = cv.getBoundingClientRect();
+  state.hover = { X: e.clientX - r.left, Y: e.clientY - r.top };
+}
+cv.addEventListener('pointermove', hoverAt);
+cv.addEventListener('pointerdown', hoverAt);
+cv.addEventListener('pointerleave', () => { state.hover = null; });
+
+window.claude?.hot?.snapshot?.(() => ({ level: state.level, exprs: state.exprs, best: state.best, runs: state.runs }));
+
+function start(data) {
+  data = data || {};
+  const saved = loadStore();
+  state.exprs = Object.assign({}, saved.exprs, data.exprs);
+  state.best = Object.assign({}, saved.best, data.best);
+  state.runs = Object.assign({}, saved.runs, data.runs);
+  state.savedAt = saved.savedAt || 0;
+  readColors(); resize(); renderKeys();
+  let lvl = Number.isInteger(data.level) ? data.level : Number.isInteger(saved.level) ? saved.level : 0;
+  if (!isUnlocked(lvl)) lvl = LEVELS.findIndex((_, k) => !isSolved(k));
+  if (lvl < 0) lvl = 0;
+  loadLevel(lvl);
+  booting = false;
+  connectCloud();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { state.viewKey = ''; });
+  requestAnimationFrame(t => { lastT = t; frame(t); });
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+})();
+</script>
+</body>
+</html>
