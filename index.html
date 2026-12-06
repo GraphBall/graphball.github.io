@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="A graphing-calculator puzzle game. Type functions of x, then roll a ball along your graphs, past walls, holes and red zones, into the targets.">
+<meta name="description" content="A graphing-calculator puzzle game. Type functions of x, then roll a ball along your graphs, past walls, red zones, portals and springs, into the targets.">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Graphball">
-<meta property="og:description" content="A graphing-calculator puzzle game. Type functions of x, then roll a ball along your graphs, past walls, holes and red zones, into the targets.">
+<meta property="og:description" content="A graphing-calculator puzzle game. Type functions of x, then roll a ball along your graphs, past walls, red zones, portals and springs, into the targets.">
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.32' r='.75'%3E%3Cstop offset='0' stop-color='%239aa3b5'/%3E%3Cstop offset='.4' stop-color='%233a4256'/%3E%3Cstop offset='1' stop-color='%231c2230'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='28' fill='url(%23g)'/%3E%3Ccircle cx='44' cy='30' r='4' fill='%23fff'/%3E%3C/svg%3E">
 <title>Graphball</title>
@@ -38,6 +38,14 @@
   --c4: #7449bf;
   --c5: #e27a10;
   --c6: #12858a;
+  --portal: #8a3fd1;      /* portal pairs */
+  --portal-2: #0c8f9c;
+  --flip: #3f7fe0;        /* reversed gravity */
+  --zerog: #8a62d6;       /* no gravity */
+  --pad: #f3c34b;         /* springy pads */
+  --pad-edge: #b8860b;
+  --key: #c98a00;
+  --ball2: #ef8a24;       /* the second ball */
   --font-ui: "Source Sans 3", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   --font-math: "Source Serif 4", "Cambria Math", Cambria, Georgia, serif;
 }
@@ -87,6 +95,7 @@ button { font: inherit; color: inherit; }
 .lvlabel .caret { width: 10px; height: 10px; color: var(--muted); align-self: center; flex: none; }
 .menu {
   position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; width: 300px; max-width: calc(100vw - 32px);
+  max-height: min(560px, calc(100vh - 80px)); overflow-y: auto;
   background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px;
   box-shadow: 0 16px 40px rgba(28, 34, 48, .16); display: grid; gap: 4px;
 }
@@ -158,6 +167,17 @@ button { font: inherit; color: inherit; }
 .sw.lines { background: none; display: grid; gap: 2px; align-content: center; }
 .sw.lines::before, .sw.lines::after { content: ""; height: 2px; border-radius: 1px; background: var(--c1); }
 .sw.lines::after { background: var(--c2); }
+.sw.portal { width: 14px; height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='7' cy='7' r='6.5' fill='%238a3fd1'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M7 3.2a3.8 3.8 0 0 1 3.6 2.6M10.3 9.2a3.8 3.8 0 0 1-4.4 1.6M3.4 8.4a3.8 3.8 0 0 1 1.4-4.3'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.sw.flip { background: linear-gradient(rgba(63, 127, 224, .16), rgba(63, 127, 224, .16)); box-shadow: inset 0 0 0 1px rgba(63, 127, 224, .55); position: relative; }
+.sw.flip::after { content: "↑"; position: absolute; inset: 0; display: grid; place-items: center; font: 700 10px/1 var(--font-ui); color: var(--flip); }
+.sw.zerog { background: radial-gradient(circle at 30% 40%, var(--zerog) 0 1.2px, transparent 1.6px), radial-gradient(circle at 72% 62%, var(--zerog) 0 1.2px, transparent 1.6px), rgba(138, 98, 214, .12); box-shadow: inset 0 0 0 1px rgba(138, 98, 214, .5); }
+.sw.pad { background: repeating-linear-gradient(90deg, var(--pad) 0 3px, #f7d77f 3px 5px); box-shadow: inset 0 0 0 1px var(--pad-edge); }
+.sw.keyicon { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 12'%3E%3Cg fill='none' stroke='%23c98a00' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='4.2' cy='6' r='2.8'/%3E%3Cpath d='M7 6h8M12.5 6v2.6M15 6v2'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.sw.gate { background: repeating-linear-gradient(45deg, var(--wall) 0 3px, #f3f5f8 3px 5px); box-shadow: inset 0 0 0 1px var(--wall-edge); outline: 1px dashed var(--key); outline-offset: 1px; }
+.sw.balls { background: none; position: relative; }
+.sw.balls::before, .sw.balls::after { content: ""; position: absolute; top: 1px; width: 9px; height: 9px; border-radius: 50%; }
+.sw.balls::before { left: 0; background: var(--ink); }
+.sw.balls::after { right: 0; background: var(--ball2); }
 .note-hint code { font: 600 13.5px var(--font-ui); background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 
 .rows { list-style: none; margin: 0; padding: 0; }
@@ -339,6 +359,10 @@ const BOUNCE = 0.3;      // restitution for hard landings on a graph
 const WALL_BOUNCE = 0.45; // restitution off walls
 const TIME_LIMIT = 30;
 const MAX_ROWS = 6;
+const PORTAL_R = 0.5;     // the ball goes through a portal when its centre comes this close
+const KEY_R = 0.35;
+const PAD_BOUNCE = 1;     // springy pads give back all of the speed
+const BALL_NAMES = ['black', 'orange'];
 
 // red zones that leave a winding tunnel around the path c(x), built from thin columns
 function corridor(c, { from = -8, to = 10.5, step = 0.5, w = 1, lift = 0.32 } = {}) {
@@ -355,6 +379,9 @@ const GROUPS = [
   { name: 'First Curves', blurb: 'Lines, valleys, waves and jumps.' },
   { name: 'Roadblocks', blurb: 'Walls, holes in the plane and red zones.' },
   { name: 'Trick Shots', blurb: 'Cannons, ski jumps and tight limits.' },
+  { name: 'New Toys', blurb: 'Two balls, springy pads, upside-down gravity and portals.' },
+  { name: 'Twists', blurb: 'Zero gravity, keys and gates, and a key you must not touch.' },
+  { name: 'Contraptions', blurb: 'Chain the gadgets together.' },
 ];
 
 // Rectangles are [x0, y0, x1, y1]. walls: solid, the ball bounces off and no graph inside.
@@ -420,6 +447,65 @@ const LEVELS = [
     noGraph: [[-1.2, -3, 1.2, 6.5]], hazards: [[-10.5, -6.5, -1.6, -5.3], [1.6, -6.5, 10.5, -5.3]],
     goal: 'Fly over the gap, swing up to (8, 2.2), then drop into the cup.',
     hint: 'Make a W: two valleys with a small hump at each edge of the gap. Start from (|x| − 3)^2 and scale it.' },
+  { id: '4-1_trade', group: 3, name: 'Trade Places', balls: [{ start: [-8, 3.2] }, { start: [6, 3.2] }], targets: [[4.5, 1.6, 0], [-6.5, 1.6, 1]], par: 6, starter: '-x/4',
+    goal: 'Two balls, one graph. Send each ball to the target of its own color, on the other side.',
+    hint: 'A valley swaps them. Put its lowest point halfway between the two balls, at x = −1.' },
+  { id: '4-2_sort', group: 3, name: 'Sorting', balls: [{ start: [-9, 5] }, { start: [-5, 1.5] }], targets: [[7.6, -4.6, 0], [3.4, -4.6, 1]], par: 6, starter: '-x/2 - 1',
+    walls: [[1.6, -6.5, 2, -3.5], [5.2, -6.5, 5.6, -3.5], [9.6, -6.5, 10, -3.5], [1.6, -6.5, 10, -5.4]], noGraph: [[0, -6.5, 10.5, 6.5]],
+    goal: 'Both balls fly off the same ramp. Land each one in the bin with its own target.',
+    hint: 'The black ball starts higher, so it is faster at the lip and flies farther.' },
+  { id: '4-3_tramp', group: 3, name: 'Trampoline', start: [-9, 4], targets: [[8.5, 1.5]], par: 4, starter: '-x/2 {x < -4}',
+    pads: [[1, -4.6, 3, -4.2]], walls: [[6.5, -6.5, 10.5, 0.6]], noGraph: [[-4, -6.5, 6.5, 6.5]], hazards: [[-4, -6.5, 6.5, -4.6]],
+    goal: 'Bounce off the springy pad and onto the ledge at (8.5, 1.5).',
+    hint: 'The pad works like a mirror: the ball bounces back up as high as it fell.' },
+  { id: '4-4_upside', group: 3, name: 'Upside Down', start: [-8, -3], targets: [[6, -3]], par: 7, starter: 'x^2/16 - 1',
+    fields: [[-10.5, -6.5, 10.5, 6.5, -1]], hazards: [[-10.5, 5.4, 10.5, 6.5]],
+    goal: 'Gravity points up in this whole level, so the ball hangs under your graph. Reach (6, −3).',
+    hint: 'Everything is flipped: a hill does the job a valley normally does.' },
+  { id: '4-5_wormhole', group: 3, name: 'Wormhole', start: [-9, 2.5], targets: [[8, 4.2]], par: 9, starter: '-x/4',
+    portals: [[-3, -3.5, 4, 5]],
+    goal: 'The target is higher than the ball starts. Find another way up.',
+    hint: 'Roll into the swirl. The ball leaves the ring at the same speed and in the same direction, so give it something to land on.' },
+  { id: '5-1_skip', group: 4, name: 'Skipping Stone', start: [-9, 0], targets: [[8.8, -2.2]], par: 6, starter: '-x/2 - 5 {x < -4}',
+    pads: [[-2.2, -3.6, -0.8, -3.2], [1.3, -3.6, 2.7, -3.2], [4.8, -3.6, 6.2, -3.2]], noGraph: [[-4, -6.5, 10.5, 6.5]], hazards: [[-4, -6.5, 10.5, -4.6]],
+    goal: 'Skip the ball across the lava on the springy pads to reach (8.8, −2.2).',
+    hint: 'Pads keep the speed, so every hop is a copy of the first. Make one hop match the spacing between the pads.' },
+  { id: '5-2_astro', group: 4, name: 'Asteroids', start: [-9, 4], targets: [[8.5, 5]], par: 9, starter: '-x/3',
+    fields: [[-3, -6.5, 10.5, 6.5, 0]], noGraph: [[-3, -6.5, 10.5, 6.5]], hazards: [[0.2, 2.6, 1.6, 4], [3.6, 4.4, 5, 5.8], [3.2, -1.4, 4.6, 0], [6, 1.4, 7.4, 2.8], [-1.4, -3.4, 0, -2], [1.4, -5, 2.8, -3.6], [-1, 4.8, 0.4, 6.2], [6.6, -3, 8, -1.6]],
+    goal: 'There is no gravity in the purple zone. Fly the ball through the asteroids to (8.5, 5).',
+    hint: 'With no gravity the ball flies in a straight line. Find a clear line to the target, then make your ramp leave along it.' },
+  { id: '5-3_trapdoor', group: 4, name: 'Trapdoor', start: [-9, 4], targets: [[-3, -4.2]], par: 14, starter: '-x/3',
+    keys: [[6.5, 1]], gates: [[-4.8, -2, -1.2, -1.6]], walls: [[-5.2, -6.5, -4.8, -1.6], [-1.2, -6.5, -0.8, -1.6], [-5.2, -6.5, -0.8, -5.6]], noGraph: [[-4.8, -6.5, -1.2, 6.5]],
+    goal: 'The target is right below you, under a locked trapdoor. The key is far to the right.',
+    hint: 'Roll across the trapdoor, take the key and let the ball swing back. With almost no friction it returns nearly as high as it left.' },
+  { id: '5-4_rickety', group: 4, name: 'Rickety Bridge', start: [-9, 2.5], targets: [[7.5, 0]], par: 9, starter: '-x/5 - 1 {x < -4}',
+    keys: [[-2.5, -0.85]], gates: [[-4, -1.6, 4, -1.2]], noGraph: [[-4, -6.5, 4, 6.5]], hazards: [[-4, -6.5, 4, -5]],
+    goal: 'Cross the bridge to (7.5, 0). Careful: the key opens every gate, and the bridge is a gate.',
+    hint: 'Don\'t touch the key. Tip the end of your ramp up so the ball hops over the key and lands on the bridge past it.' },
+  { id: '5-5_halfturn', group: 4, name: 'Half Turn', balls: [{ start: [-7, -1.2] }, { start: [7, 1.2] }], targets: [[-1.2, -1.6, 0], [1.2, 1.6, 1]], par: 9, starter: 'x/4',
+    fields: [[-10.5, 0, 10.5, 6.5, -1]],
+    goal: 'Above the x-axis gravity points up. One graph has to carry the black ball on top and the orange ball hanging underneath.',
+    hint: 'The two halves match after a half turn about the origin. A graph that looks the same when turned upside down, like sin(x), treats both balls alike.' },
+  { id: '6-1_team', group: 5, name: 'Teamwork', balls: [{ start: [-9, 5] }, { start: [-5.5, 2] }], targets: [[0.5, -4.6, 1]], par: 17, starter: '-x/2 - 0.5',
+    keys: [[7.5, 2.6]], gates: [[-1, -2.6, 2, -2.2]], walls: [[-1.4, -6.5, -1, -1], [2, -6.5, 2.4, -1]], noGraph: [[-1, -6.5, 2, 6.5]],
+    goal: 'The orange target is locked in the vault. The black ball has to jump the gap and fetch the key.',
+    hint: 'The orange ball is slower. Let it drop onto the vault door while the black ball clears the gap and rolls up to the key.' },
+  { id: '6-2_billiards', group: 5, name: 'Billiards', start: [-9, 4], targets: [[7, 4]], par: 6, starter: '-x/2 - 1',
+    fields: [[-3, -5, 10, 5, 0]], pads: [[-3, 5, 10.4, 5.4], [-3, -5.4, 10.4, -5], [10, -5.4, 10.4, 5.4]], noGraph: [[-3, -6.5, 10.5, 6.5]], hazards: [[1, -1, 2, 5], [-10.5, -6.5, 10.5, -5.4], [-3.4, -5, -3, -1]],
+    goal: 'A zero-gravity table with springy cushions. Get around the red post to (7, 4).',
+    hint: 'On the table the ball flies in a straight line. Bank it off the bottom cushion so it rebounds up past the post.' },
+  { id: '6-3_chain', group: 5, name: 'Chain Reaction', start: [-9, 5], targets: [[9, -3.2]], par: 11, starter: '-x/2 {x < -6}',
+    portals: [[1, 1.5, 2.5, -4.4]], pads: [[-3.5, -5.4, -1.5, -5]], keys: [[4.2, -2.2]], gates: [[7, -6.5, 7.4, 6.5]], noGraph: [[-6, -6.5, 5, 6.5]], hazards: [[-6, -6.5, 5, -5], [0.5, -5, 1.5, 0.4], [0.5, 2.6, 1.5, 6.5]],
+    goal: 'Pad, portal, key, gate: set off the whole chain. You only draw the start and the finish.',
+    hint: 'The ring keeps the ball\'s direction, so the angle of your first ramp decides where it comes out. Aim it through the key, then catch it past x = 5.' },
+  { id: '6-4_fork', group: 5, name: 'Fork in the Road', balls: [{ start: [-9, 5] }, { start: [-6, 2.5] }], targets: [[4, -4, 0], [7, 3.4, 1]], par: 14, starter: '-x/3 - 1.5',
+    portals: [[0.5, -2.5, 7, 5.2, -90]], noGraph: [[5.8, -6.5, 8.2, 6.5]], hazards: [[5.8, -6.5, 8.2, -4.6]],
+    goal: 'The orange ball has to take the portal to its target. The black ball must not: its ring is over lava.',
+    hint: 'The black ball is faster. Put a little ramp just before the swirl so the black ball hops over it and the orange ball rolls in.' },
+  { id: '6-5_accel', group: 5, name: 'Accelerator', start: [-9, 1.5], targets: [[8, 5]], par: 12, starter: '-x/5 - 0.5',
+    portals: [[-2, -1, -9, 1.5, 0]],
+    goal: 'The target is far too high to reach. Every trip through the portal lifts the ball a little. Build an accelerator.',
+    hint: 'Run a slope from the start through the swirl. Each lap comes out faster, until the ball flies right over the ring. Catch it with a ramp up to the target.' },
 ];
 
 const fmt = (n, d = 2) => {
@@ -656,17 +742,30 @@ function compile(raw) {
 /* ---- physics: the ball is a circle, every graph is a polyline sampled every H ---- */
 // level rectangles are written [x0, y0, x1, y1]
 const rect = a => ({ x0: Math.min(a[0], a[2]), y0: Math.min(a[1], a[3]), x1: Math.max(a[0], a[2]), y1: Math.max(a[1], a[3]) });
+// pads: springy solid blocks. gates: solid until every key is picked up; graphs run through them.
+// fields: [x0, y0, x1, y1, g] scales gravity inside (−1 flips it, 0 switches it off).
+// portals: [ax, ay, bx, by, dir?], one way: in at a, out at b with the same speed. With dir (degrees,
+// 0 = right, 90 = up) the ball leaves b heading that way; without it, it keeps its direction too.
+// balls: [{ start, v0 }] for levels with more than one ball; a target [x, y, k] counts only for ball k.
 function prepLevel(lv) {
   lv.noGraphR = (lv.noGraph || []).map(rect);
   lv.wallsR = (lv.walls || []).map(rect);
+  lv.padsR = (lv.pads || []).map(a => Object.assign(rect(a), { pad: true }));
+  lv.gatesR = (lv.gates || []).map(a => Object.assign(rect(a), { gate: true }));
   lv.hazardsR = (lv.hazards || []).map(rect);
+  lv.fieldsR = (lv.fields || []).map(a => Object.assign(rect(a), { g: a[4] }));
+  lv.portalsL = (lv.portals || []).map(([ax, ay, bx, by, dir]) => ({ ax, ay, bx, by, dir }));
+  lv.keysL = lv.keys || [];
+  lv.ballsL = lv.balls || [{ start: lv.start, v0: lv.v0 }];
+  if (!lv.start) lv.start = lv.ballsL[0].start;
+  lv.exotic = lv.portalsL.length > 0 || lv.fieldsR.length > 0;   // height alone no longer limits the ball
   return lv;
 }
 LEVELS.forEach(prepLevel);
 
-// a graph is cut wherever it passes through a no-graph zone or a wall
+// a graph is cut wherever it passes through a no-graph zone, a wall or a pad
 function makeCurve(fn, level) {
-  const cuts = level ? [...(level.noGraphR || []), ...(level.wallsR || [])] : [];
+  const cuts = level ? [...(level.noGraphR || []), ...(level.wallsR || []), ...(level.padsR || [])] : [];
   const n = cuts.length;
   return x => {
     const y = fn(x);
@@ -694,7 +793,7 @@ function nearestWall(b, walls) {
       else { nx = 0; ny = -1; py = w.y0; px = b.x; }
       d = -m;
     } else { nx = dx / d; ny = dy / d; }
-    if (d < best.d) best = { d, nx, ny, px, py };
+    if (d < best.d) best = { d, nx, ny, px, py, w };
   }
   return best;
 }
@@ -724,7 +823,7 @@ function resolve(b, curves, walls) {
   let contact = null;
   for (let it = 0; it < 4; it++) {
     const n = curves.length ? nearest(b, curves) : { d2: Infinity };
-    let d = Math.sqrt(n.d2), nx = 0, ny = 1, px = 0, py = 0, wall = false;
+    let d = Math.sqrt(n.d2), nx = 0, ny = 1, px = 0, py = 0, wall = null;
     if (d < BALL_R) {
       if (d > 1e-9) { nx = (b.x - n.cx) / d; ny = (b.y - n.cy) / d; }
       else { const L = Math.hypot(n.tx, n.ty); nx = -n.ty / L; ny = n.tx / L; }
@@ -732,16 +831,16 @@ function resolve(b, curves, walls) {
     }
     if (walls && walls.length) {
       const w = nearestWall(b, walls);
-      if (w.d < BALL_R && w.d < d) { d = w.d; nx = w.nx; ny = w.ny; px = w.px; py = w.py; wall = true; }
+      if (w.d < BALL_R && w.d < d) { d = w.d; nx = w.nx; ny = w.ny; px = w.px; py = w.py; wall = w.w; }
     }
     if (!(d < BALL_R)) break;
     b.x = px + nx * BALL_R; b.y = py + ny * BALL_R;
     const vn = b.vx * nx + b.vy * ny;
     if (vn < 0) {
-      const e = wall ? (vn < -1.5 ? WALL_BOUNCE : 0) : (vn < -3 ? BOUNCE : 0);
+      const e = wall ? (wall.pad ? (vn < -0.5 ? PAD_BOUNCE : 0) : vn < -1.5 ? WALL_BOUNCE : 0) : (vn < -3 ? BOUNCE : 0);
       b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny;
     }
-    contact = { nx, ny, wall };
+    contact = { nx, ny, wall: !!wall, pad: !!(wall && wall.pad), gate: !!(wall && wall.gate) };
   }
   return contact;
 }
@@ -749,117 +848,198 @@ function resolve(b, curves, walls) {
 // energy written as a height: how high the ball could climb if it lost nothing more
 const reachY = b => b.y + (b.vx * b.vx + b.vy * b.vy) / (2 * G);
 
+const gravityAt = (fields, x, y) => {
+  for (let i = 0; i < fields.length; i++) {
+    const f = fields[i];
+    if (x > f.x0 && x < f.x1 && y > f.y0 && y < f.y1) return f.g;
+  }
+  return 1;
+};
+
 class Sim {
   constructor(level, fns) {
     this.level = level;
     this.curves = fns.map(f => makeCurve(f, level));
-    this.walls = level.wallsR || [];
+    this.solid = [...(level.wallsR || []), ...(level.padsR || [])];
+    this.walls = [...this.solid, ...(level.gatesR || [])];
+    this.gatesOpen = false; this.openT = 0;
     this.hazards = level.hazardsR || [];
-    const [sx, sy] = level.start;
-    const [vx, vy] = level.v0 || [0, 0];
-    this.ball = { x: sx, y: sy, vx, vy, angle: 0, spin: 0 };
-    this.targets = level.targets.map(([x, y]) => ({ x, y, hit: false, t: 0 }));
-    this.t = 0; this.steps = 0; this.still = 0;
+    this.fields = level.fieldsR || [];
+    this.portals = level.portalsL || [];
+    this.targets = level.targets.map(([x, y, k]) => ({ x, y, ball: k, hit: false, t: 0 }));
+    this.keys = (level.keysL || []).map(([x, y]) => ({ x, y, got: false, t: 0 }));
+    this.t = 0; this.steps = 0;
     this.status = 'running'; this.reason = '';
-    this.contact = null; this.touched = false; this.startedBelow = false;
-    this.trail = []; this.events = [];
-    this.seenHits = 0; this.turns = []; this.dir = 0; this.sinceHit = 0;
-    this.lostHit = 0; this.lostRoll = 0;   // energy lost to landings/bumps and to rolling, as heights
-    this.spawn();
-    this.trail.push([this.ball.x, this.ball.y]);
+    this.events = []; this.lastOut = null;
+    const balls = level.ballsL || [{ start: level.start, v0: level.v0 }];
+    this.multi = balls.length > 1;
+    this.balls = balls.map((d, k) => {
+      const [x, y] = d.start, [vx, vy] = d.v0 || [0, 0];
+      const b = {
+        k, x, y, vx, vy, angle: 0, spin: 0, launched: !!d.v0, out: false, why: '',
+        still: 0, touched: false, startedBelow: false, contact: null, cool: null,
+        seenHits: 0, turns: [], dir: 0, sinceHit: 0,
+        lostHit: 0, lostRoll: 0,          // energy lost to landings/bumps and to rolling, as heights
+        trail: [],
+      };
+      this.spawn(b);
+      b.trail.push([b.x, b.y]);
+      return b;
+    });
+    this.ball = this.balls[0];
+    this.trail = this.ball.trail;
   }
-  spawn() {
+  spawn(b) {
     // if a graph passes through the start marker, sit the ball on top of it
-    const b = this.ball;
-    if (this.level.v0) { resolve(b, this.curves, this.walls); return; }   // launched balls start in flight
+    if (b.launched) { resolve(b, this.curves, this.walls); return; }   // launched balls start in flight
+    // where gravity points up, "on top" means hanging under the graph, so the same test runs mirrored
+    const up = this.fields.length && gravityAt(this.fields, b.x, b.y) < 0 ? -1 : 1;
     let top = -Infinity, any = false, under = false;
     for (const f of this.curves) {
-      const y0 = f(b.x);
+      let y0 = f(b.x);
       if (y0 !== y0) continue;
       any = true;
       const s = (f(b.x + 0.01) - f(b.x - 0.01)) / 0.02;
       const lift = BALL_R * (Number.isFinite(s) ? Math.min(3, Math.hypot(1, s)) : 1);
-      if (y0 > b.y - lift && y0 < b.y + Math.max(lift, 0.6)) top = Math.max(top, y0 + lift);
-      else if (y0 <= b.y - lift) under = true;
+      y0 *= up;
+      const by = b.y * up;
+      if (y0 > by - lift && y0 < by + Math.max(lift, 0.6)) top = Math.max(top, y0 + lift);
+      else if (y0 <= by - lift) under = true;
     }
-    if (top > -Infinity) b.y = top;
-    else if (any && !under) this.startedBelow = true;
+    if (top > -Infinity) b.y = top * up;
+    else if (any && !under) b.startedBelow = true;
     resolve(b, this.curves, this.walls);
   }
   end(status, reason) { this.status = status; this.reason = reason; }
+  The(b) { return this.multi ? `The ${BALL_NAMES[b.k]} ball` : 'The ball'; }
+  canHit(tg, b) { return tg.ball == null || tg.ball === b.k; }
   step() {
     if (this.status !== 'running') return;
-    const b = this.ball;
-    b.vy -= G * DT;
-    b.x += b.vx * DT; b.y += b.vy * DT;
-    const eA = reachY(b);
-    const c = resolve(b, this.curves, this.walls);
-    this.contact = c;
-    const eB = reachY(b);
-    this.lostHit += eA - eB;
-    if (c) {
-      this.touched = true;
-      const damp = 1 - ROLL * DT;
-      b.vx *= damp; b.vy *= damp;
-      this.lostRoll += eB - reachY(b);
-      b.spin = -(b.vx * c.ny - b.vy * c.nx) / BALL_R;
-    }
-    b.angle += b.spin * DT;
     this.t += DT; this.steps++;
-    if (this.steps % 8 === 0) { this.trail.push([b.x, b.y]); if (this.trail.length > 3000) this.trail.shift(); }
-
-    const reach = TARGET_R + BALL_R;
-    for (let i = 0; i < this.targets.length; i++) {
-      const tg = this.targets[i];
-      if (!tg.hit && (b.x - tg.x) ** 2 + (b.y - tg.y) ** 2 < reach * reach) {
-        tg.hit = true; tg.t = this.t; this.events.push({ i, t: this.t });
-      }
-    }
-    const left = this.targets.filter(tg => !tg.hit);
-    if (!left.length) {
+    for (const b of this.balls) if (!b.out) this.move(b);
+    for (const b of this.balls) if (!b.out) this.touch(b);
+    if (this.targets.every(tg => tg.hit)) {
       return this.end('solved', this.targets.length > 1
         ? `All ${this.targets.length} targets reached in ${fmt(this.t)} s`
         : `Target reached in ${fmt(this.t)} s`);
     }
-    for (const hz of this.hazards) {
-      const cx = Math.max(hz.x0, Math.min(b.x, hz.x1)), cy = Math.max(hz.y0, Math.min(b.y, hz.y1));
-      if ((b.x - cx) ** 2 + (b.y - cy) ** 2 < (BALL_R * 0.8) ** 2) return this.end('missed', `The ball touched a red zone at ${pt(b.x, b.y)}`);
+    for (const b of this.balls) if (!b.out) this.check(b);
+    // a target that no ball still in play can reach ends the run
+    for (const tg of this.targets) {
+      if (tg.hit || this.balls.some(b => !b.out && this.canHit(tg, b))) continue;
+      const b = tg.ball != null ? this.balls[tg.ball] : this.lastOut;
+      return this.end('missed', b.why);
     }
-    const { x0, x1, y0, y1 } = WORLD;
-    if (b.x < x0 - 0.5) return this.end('missed', `The ball rolled off the left edge at y = ${fmt(b.y, 1)}`);
-    if (b.x > x1 + 0.5) return this.end('missed', `The ball rolled off the right edge at y = ${fmt(b.y, 1)}`);
-    if (b.y < y0 - 0.5) {
-      return this.end('missed', this.startedBelow && !this.touched
-        ? `The ball started below your graph and fell away. At x = ${fmt(this.level.start[0])} your graph is above the start point`
-        : `The ball fell off the bottom at x = ${fmt(b.x, 1)}`);
-    }
-    if (b.y > y1 + 25) return this.end('missed', 'The ball flew off the top of the graph');
-    const v2 = b.vx * b.vx + b.vy * b.vy;
-    if (c && v2 < 0.0036) {
-      this.still += DT;
-      if (this.still > 0.8) return this.end('missed', `The ball came to rest at ${pt(b.x, b.y)}`);
-    } else this.still = 0;
-    const top = b.y + v2 / (2 * G) + 0.05;  // highest point the ball could still reach
-    if (left.every(tg => tg.y - reach > top)) {
-      const tg = left[0];
-      return this.end('missed', `Not enough height left to reach ${pt(tg.x, tg.y)}. The ball can only climb to y ≈ ${fmt(top - 0.05, 1)}; ` +
-        `it lost ${fmt(Math.max(0, this.lostHit), 2)} of height to landings and bumps and ${fmt(this.lostRoll, 2)} to rolling`);
-    }
-    // rocking in a valley: the ball keeps turning back and its swings stop getting wider.
-    // Only real swings count, so a ball that turns once and travels back over old ground is fine.
-    const hits = this.targets.length - left.length;
-    if (hits !== this.seenHits) { this.seenHits = hits; this.turns = []; this.sinceHit = this.t; }
-    const dir = b.vx > 0.05 ? 1 : b.vx < -0.05 ? -1 : 0;
-    if (dir && this.dir && dir !== this.dir) this.turns.push(b.x);
-    if (dir) this.dir = dir;
-    const tn = this.turns, n = tn.length;
-    if (n >= 4 && this.t - this.sinceHit > 3.5 &&
-        Math.abs(tn[n - 1] - tn[n - 2]) <= Math.abs(tn[n - 3] - tn[n - 4]) + 0.05) {
-      const a = Math.min(tn[n - 1], tn[n - 2]), z = Math.max(tn[n - 1], tn[n - 2]);
-      if (z - a < 0.3) return this.end('missed', `The ball got stuck at ${pt(b.x, b.y)}`);
-      return this.end('missed', `The ball got stuck rocking between x = ${fmt(a, 1)} and x = ${fmt(z, 1)}`);
+    // everyone still in play is waiting on a closed gate and nobody is left to fetch the key
+    if (!this.gatesOpen && this.keys.length && this.balls.every(b => b.out || b.waiting)) {
+      const w = this.balls.find(b => b.waiting);
+      return this.end('missed', `${this.The(w)} is waiting on the locked gate, but nothing is left to pick up the key`);
     }
     if (this.t > TIME_LIMIT) return this.end('missed', `Time's up after ${TIME_LIMIT} s`);
+  }
+  move(b) {
+    b.vy -= (this.fields.length ? G * gravityAt(this.fields, b.x, b.y) : G) * DT;
+    b.x += b.vx * DT; b.y += b.vy * DT;
+    const eA = reachY(b);
+    const c = resolve(b, this.curves, this.walls);
+    b.contact = c;
+    const eB = reachY(b);
+    b.lostHit += eA - eB;
+    if (c) {
+      b.touched = true;
+      const damp = 1 - ROLL * DT;
+      b.vx *= damp; b.vy *= damp;
+      b.lostRoll += eB - reachY(b);
+      b.spin = -(b.vx * c.ny - b.vy * c.nx) / BALL_R;
+    }
+    b.angle += b.spin * DT;
+    if (this.portals.length) this.portal(b);
+    if (this.steps % 8 === 0) { b.trail.push([b.x, b.y]); if (b.trail.length > 3000) b.trail.shift(); }
+  }
+  portal(b) {
+    if (b.cool) {                      // just came out: ignore portals until clear of the exit
+      const p = b.cool;
+      if ((b.x - p.bx) ** 2 + (b.y - p.by) ** 2 < (PORTAL_R + BALL_R) ** 2) return;
+      b.cool = null;
+    }
+    for (const p of this.portals) {
+      if ((b.x - p.ax) ** 2 + (b.y - p.ay) ** 2 < PORTAL_R * PORTAL_R) {
+        b.trail.push([b.x, b.y], [NaN, NaN]);
+        if (p.dir == null) { b.x += p.bx - p.ax; b.y += p.by - p.ay; }
+        else {
+          const sp = Math.hypot(b.vx, b.vy), a = p.dir * Math.PI / 180;
+          b.x = p.bx; b.y = p.by; b.vx = sp * Math.cos(a); b.vy = sp * Math.sin(a);
+        }
+        b.trail.push([b.x, b.y]);
+        b.cool = p; b.turns = []; b.dir = 0; b.sinceHit = this.t; b.still = 0;
+        this.events.push({ portal: p, k: b.k, t: this.t });
+        return;
+      }
+    }
+  }
+  touch(b) {
+    const reach = TARGET_R + BALL_R;
+    for (let i = 0; i < this.targets.length; i++) {
+      const tg = this.targets[i];
+      if (!tg.hit && this.canHit(tg, b) && (b.x - tg.x) ** 2 + (b.y - tg.y) ** 2 < reach * reach) {
+        tg.hit = true; tg.t = this.t; this.events.push({ i, t: this.t });
+      }
+    }
+    const kr = KEY_R + BALL_R;
+    for (const key of this.keys) {
+      if (key.got || (b.x - key.x) ** 2 + (b.y - key.y) ** 2 >= kr * kr) continue;
+      key.got = true; key.t = this.t; this.events.push({ key, t: this.t });
+      if (this.keys.every(q => q.got)) { this.gatesOpen = true; this.openT = this.t; this.walls = this.solid; }
+    }
+  }
+  check(b) {
+    const out = why => { b.out = true; b.why = why; this.lastOut = b; };
+    const The = this.The(b), reach = TARGET_R + BALL_R;
+    for (const hz of this.hazards) {
+      const cx = Math.max(hz.x0, Math.min(b.x, hz.x1)), cy = Math.max(hz.y0, Math.min(b.y, hz.y1));
+      if ((b.x - cx) ** 2 + (b.y - cy) ** 2 < (BALL_R * 0.8) ** 2) return out(`${The} touched a red zone at ${pt(b.x, b.y)}`);
+    }
+    const { x0, x1, y0, y1 } = WORLD;
+    if (b.x < x0 - 0.5) return out(`${The} rolled off the left edge at y = ${fmt(b.y, 1)}`);
+    if (b.x > x1 + 0.5) return out(`${The} rolled off the right edge at y = ${fmt(b.y, 1)}`);
+    if (b.y < y0 - 0.5) {
+      const [sx0] = this.level.ballsL ? this.level.ballsL[b.k].start : this.level.start;
+      return out(b.startedBelow && !b.touched
+        ? `${The} started below your graph and fell away. At x = ${fmt(sx0)} your graph is above the start point`
+        : `${The} fell off the bottom at x = ${fmt(b.x, 1)}`);
+    }
+    if (b.y > y1 + 25) return out(`${The} flew off the top of the graph`);
+    const v2 = b.vx * b.vx + b.vy * b.vy;
+    if (b.contact && v2 < 0.0036) {
+      b.still += DT;
+      // resting on a locked gate is waiting, not giving up: the gate may still open under it
+      b.waiting = b.still > 0.8 && b.contact.gate && !this.gatesOpen;
+      if (b.still > 0.8 && !b.waiting) return out(`${The} came to rest at ${pt(b.x, b.y)}`);
+    } else { b.still = 0; b.waiting = false; }
+    const mine = this.targets.filter(tg => !tg.hit && this.canHit(tg, b));
+    if (!this.level.exotic && mine.length) {
+      const top = b.y + v2 / (2 * G) + 0.05;  // highest point the ball could still reach
+      if (mine.every(tg => tg.y - reach > top)) {
+        const tg = mine[0];
+        return out(`Not enough height left to reach ${pt(tg.x, tg.y)}. ${The} can only climb to y ≈ ${fmt(top - 0.05, 1)}; ` +
+          `it lost ${fmt(Math.max(0, b.lostHit), 2)} of height to landings and bumps and ${fmt(b.lostRoll, 2)} to rolling`);
+      }
+    }
+    if (b.waiting) return;
+    // rocking in a valley: the ball keeps turning back and its swings stop getting wider.
+    // Only real swings count, so a ball that turns once and travels back over old ground is fine.
+    const hits = this.targets.filter(tg => tg.hit).length + this.keys.filter(q => q.got).length;
+    if (hits !== b.seenHits) { b.seenHits = hits; b.turns = []; b.sinceHit = this.t; }
+    const dir = b.vx > 0.05 ? 1 : b.vx < -0.05 ? -1 : 0;
+    if (dir && b.dir && dir !== b.dir) b.turns.push(b.x);
+    if (dir) b.dir = dir;
+    const tn = b.turns, n = tn.length;
+    if (n >= 4 && this.t - b.sinceHit > 3.5 &&
+        Math.abs(tn[n - 1] - tn[n - 2]) <= Math.abs(tn[n - 3] - tn[n - 4]) + 0.05) {
+      const a = Math.min(tn[n - 1], tn[n - 2]), z = Math.max(tn[n - 1], tn[n - 2]);
+      if (z - a < 0.3) return out(`${The} got stuck at ${pt(b.x, b.y)}`);
+      return out(`${The} got stuck rocking between x = ${fmt(a, 1)} and x = ${fmt(z, 1)}`);
+    }
   }
 }
 /* ENGINE END */
@@ -998,7 +1178,7 @@ async function connectCloud() {
 const C = {};
 function readColors() {
   const cs = getComputedStyle(document.documentElement);
-  ['bg', 'outside', 'line', 'ink', 'ink-2', 'muted', 'ok', 'err', 'wall', 'wall-edge', 'red', 'red-fill', ...PALETTE].forEach(k => { C[k] = cs.getPropertyValue('--' + k).trim(); });
+  ['bg', 'outside', 'line', 'ink', 'ink-2', 'muted', 'ok', 'err', 'wall', 'wall-edge', 'red', 'red-fill', 'portal', 'portal-2', 'flip', 'zerog', 'pad', 'pad-edge', 'key', 'ball2', ...PALETTE].forEach(k => { C[k] = cs.getPropertyValue('--' + k).trim(); });
 }
 function alpha(hex, a) {
   let h = hex.replace('#', '');
@@ -1083,6 +1263,42 @@ function draw(time) {
     return X1 > X0 && Y1 > Y0 ? { X: X0, Y: Y0, w: X1 - X0, h: Y1 - Y0 } : null;
   };
   const pats = stripePattern();
+  const sim = state.sim;
+
+  // gravity fields: a tint with arrows drifting up (reversed) or still dots (none)
+  for (const f of lv.fieldsR) {
+    const b = box(f);
+    if (!b) continue;
+    const col = f.g < 0 ? C.flip : C.zerog;
+    ctx.fillStyle = alpha(col, 0.075); ctx.fillRect(b.X, b.Y, b.w, b.h);
+    ctx.save(); ctx.beginPath(); ctx.rect(b.X, b.Y, b.w, b.h); ctx.clip();
+    const gap = Math.max(28, s * 1.5);
+    if (f.g < 0) {
+      const drift = reduceMotion ? 0 : (time * 0.5 * gap) % gap;
+      ctx.strokeStyle = alpha(col, 0.3); ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let c = 0, X = b.X + gap / 2; X < b.X + b.w + gap; X += gap, c++) {
+        for (let Y = b.Y + b.h + gap - drift + (c % 2) * gap / 2; Y > b.Y - gap; Y -= gap) {
+          ctx.moveTo(X - 5, Y + 3); ctx.lineTo(X, Y - 2); ctx.lineTo(X + 5, Y + 3);
+        }
+      }
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = alpha(col, 0.32);
+      for (let c = 0, X = b.X + gap / 3; X < b.X + b.w + gap; X += gap * 0.7, c++) {
+        for (let Y = b.Y + gap / 3 + (c % 3) * gap / 3; Y < b.Y + b.h + gap; Y += gap * 0.8) {
+          ctx.beginPath(); ctx.arc(X + ((c * 7 + Y) % 9) - 4, Y, 1.6, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+    ctx.strokeStyle = alpha(col, 0.45); ctx.lineWidth = 1; ctx.setLineDash([5, 4]);
+    ctx.strokeRect(b.X + 0.5, b.Y + 0.5, b.w - 1, b.h - 1); ctx.setLineDash([]);
+    if (b.w > 84 && b.h > 26) {
+      ctx.font = `italic 600 ${small ? 11 : 13}px ${UI_FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      haloText(f.g < 0 ? 'gravity ↑' : 'no gravity', b.X + 7, b.Y + 6, col);
+    }
+  }
 
   // no-graph zones: hatched grey
   for (const r of lv.noGraphR) {
@@ -1126,11 +1342,10 @@ function draw(time) {
   ctx.textAlign = 'left'; ctx.textBaseline = 'top'; haloText('y', ax + 8, 6, C.ink);
 
   // previous run, as a faint dotted path
-  if (state.ghost && state.ghost.length > 1) {
+  if (state.ghost) {
     ctx.strokeStyle = alpha(C.muted, 0.55); ctx.lineWidth = 1.5; ctx.setLineDash([1, 5]); ctx.lineCap = 'round';
-    ctx.beginPath();
-    state.ghost.forEach(([x, y], i) => (i ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y))));
-    ctx.stroke(); ctx.setLineDash([]);
+    for (const tr of state.ghost) { ctx.beginPath(); tracePath(tr, sx, sy); ctx.stroke(); }
+    ctx.setLineDash([]);
   }
 
   // the player's functions
@@ -1161,15 +1376,62 @@ function draw(time) {
     ctx.strokeStyle = C['wall-edge']; ctx.lineWidth = 1; ctx.strokeRect(b.X + 0.5, b.Y + 0.5, b.w - 1, b.h - 1);
   }
 
-  // start marker, or a cannon for launched levels
-  const [stx, sty] = lv.start;
-  if (lv.v0) {
-    const sp = Math.hypot(lv.v0[0], lv.v0[1]), dx = lv.v0[0] / sp, dy = lv.v0[1] / sp;
+  // springy pads: amber blocks with a spring zigzag along their length
+  for (const r of lv.padsR) {
+    const b = box(r);
+    if (!b) continue;
+    ctx.fillStyle = alpha(C.pad, 0.6); ctx.fillRect(b.X, b.Y, b.w, b.h);
+    ctx.save(); ctx.beginPath(); ctx.rect(b.X, b.Y, b.w, b.h); ctx.clip();
+    ctx.strokeStyle = C['pad-edge']; ctx.lineWidth = 1.25; ctx.lineJoin = 'round'; ctx.beginPath();
+    const along = b.w >= b.h, len = along ? b.w : b.h, amp = (along ? b.h : b.w) * 0.32, n = Math.max(2, Math.round(len / 7));
+    for (let k = 0; k <= n; k++) {
+      const u = k / n * len, v = (k % 2 ? 1 : -1) * amp;
+      const X = along ? b.X + u : b.X + b.w / 2 + v, Y = along ? b.Y + b.h / 2 + v : b.Y + u;
+      k ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y);
+    }
+    ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = C['pad-edge']; ctx.lineWidth = 1; ctx.strokeRect(b.X + 0.5, b.Y + 0.5, b.w - 1, b.h - 1);
+  }
+
+  // gates: solid and locked until every key is picked up, then they fade to an outline
+  if (lv.gatesR.length) {
+    const fade = sim && sim.gatesOpen ? Math.max(0, 1 - (sim.t - sim.openT) / 0.35) : 1;
+    for (const r of lv.gatesR) {
+      const b = box(r);
+      if (!b) continue;
+      if (fade > 0) {
+        ctx.globalAlpha = fade;
+        ctx.fillStyle = C.wall; ctx.fillRect(b.X, b.Y, b.w, b.h);
+        ctx.save(); ctx.beginPath(); ctx.rect(b.X, b.Y, b.w, b.h); ctx.clip();
+        ctx.strokeStyle = alpha(C.key, 0.45); ctx.lineWidth = 2; ctx.beginPath();
+        for (let d = -b.h; d < b.w; d += 9) { ctx.moveTo(b.X + d, b.Y + b.h); ctx.lineTo(b.X + d + b.h, b.Y); }
+        ctx.stroke(); ctx.restore();
+        ctx.strokeStyle = C.key; ctx.lineWidth = 1.25; ctx.strokeRect(b.X + 0.5, b.Y + 0.5, b.w - 1, b.h - 1);
+        const lk = Math.min(16, b.w - 4, b.h - 4);
+        if (lk >= 10) {
+          const X = b.X + b.w / 2, Y = b.Y + b.h / 2;
+          ctx.fillStyle = C.bg; ctx.beginPath(); ctx.arc(X, Y, lk * 0.75, 0, Math.PI * 2); ctx.fill();
+          drawLock(X, Y, lk * 0.62, C.key);
+        }
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.strokeStyle = alpha(C.key, 0.4); ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+        ctx.strokeRect(b.X + 0.5, b.Y + 0.5, b.w - 1, b.h - 1); ctx.setLineDash([]);
+      }
+    }
+  }
+
+  // start markers, or cannons for launched balls
+  lv.ballsL.forEach((bd, k) => {
+  const [stx, sty] = bd.start, v0 = bd.v0;
+  const bcol = k ? C.ball2 : C['ink-2'];
+  if (v0) {
+    const sp = Math.hypot(v0[0], v0[1]), dx = v0[0] / sp, dy = v0[1] / sp;
     const at = k => [sx(stx + dx * k), sy(sty + dy * k)];
     ctx.lineCap = 'round';
-    ctx.strokeStyle = C['ink-2']; ctx.lineWidth = 0.5 * s;
+    ctx.strokeStyle = bcol; ctx.lineWidth = 0.5 * s;
     ctx.beginPath(); ctx.moveTo(...at(-0.9)); ctx.lineTo(...at(-0.05)); ctx.stroke();
-    ctx.fillStyle = C['ink-2']; ctx.beginPath(); ctx.arc(...at(-0.9), 0.36 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = bcol; ctx.beginPath(); ctx.arc(...at(-0.9), 0.36 * s, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = alpha(C.ink, 0.45); ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
     ctx.beginPath(); ctx.moveTo(...at(0.55)); ctx.lineTo(...at(1.7)); ctx.stroke(); ctx.setLineDash([]);
     const [hx, hy] = at(1.85), ang = Math.atan2(-dy, dx);
@@ -1177,72 +1439,143 @@ function draw(time) {
     ctx.moveTo(hx, hy); ctx.lineTo(hx - 9 * Math.cos(ang - 0.45), hy - 9 * Math.sin(ang - 0.45)); ctx.lineTo(hx - 9 * Math.cos(ang + 0.45), hy - 9 * Math.sin(ang + 0.45));
     ctx.closePath(); ctx.fill();
     ctx.font = labelFont; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    haloText(`cannon ${pt(stx, sty)}`, sx(stx) + 0.55 * s, sy(sty) + 0.2 * s, C['ink-2']);
+    haloText(`cannon ${pt(stx, sty)}`, sx(stx) + 0.55 * s, sy(sty) + 0.2 * s, bcol);
   } else {
-    ctx.strokeStyle = C.muted; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = k ? C.ball2 : C.muted; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.arc(sx(stx), sy(sty), (BALL_R + 0.16) * s, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-    ctx.font = labelFont; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    haloText(`start ${pt(stx, sty)}`, sx(stx) - (BALL_R + 0.16) * s, sy(sty) + (BALL_R + 0.16) * s + 5, C['ink-2']);
+    ctx.font = labelFont; ctx.textBaseline = 'top';
+    const label = `start ${pt(stx, sty)}`, lw = ctx.measureText(label).width;
+    const lx = sx(stx) - (BALL_R + 0.16) * s;
+    const right = lx + lw < Math.min(W, PX1) - 4;
+    ctx.textAlign = right ? 'left' : 'right';
+    // where gravity points up the ball hangs below its start, so the label goes above
+    const up = lv.fieldsR.some(f => f.g < 0 && stx >= f.x0 && stx <= f.x1 && sty >= f.y0 && sty <= f.y1);
+    if (up) ctx.textBaseline = 'bottom';
+    haloText(label, right ? lx : sx(stx) + (BALL_R + 0.16) * s, sy(sty) + (up ? -1 : 1) * ((BALL_R + 0.16) * s + 5), bcol);
   }
+  });
 
-  // targets: ink bullseyes
-  const sim = state.sim;
-  const targets = sim ? sim.targets : lv.targets.map(([x, y]) => ({ x, y, hit: false }));
+  // portals: in at the filled swirl, out at the ring of the same colour
+  lv.portalsL.forEach((p, i) => {
+    const col = i % 2 ? C['portal-2'] : C.portal, R = PORTAL_R * s, spin = reduceMotion ? 0 : time * 2.2;
+    const A = [sx(p.ax), sy(p.ay)], B = [sx(p.bx), sy(p.by)];
+    const g = ctx.createRadialGradient(A[0], A[1], R * 0.1, A[0], A[1], R);
+    g.addColorStop(0, alpha(col, 0.15)); g.addColorStop(0.55, alpha(col, 0.55)); g.addColorStop(1, col);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(A[0], A[1], R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = Math.max(1.5, R * 0.12); ctx.lineCap = 'round';
+    for (let k = 0; k < 3; k++) {
+      const a = spin + k * 2 * Math.PI / 3;
+      ctx.beginPath(); ctx.arc(A[0], A[1], R * 0.6, a, a + 1.3); ctx.stroke();
+    }
+    ctx.fillStyle = C.bg; ctx.beginPath(); ctx.arc(B[0], B[1], R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, R * 0.16);
+    ctx.beginPath(); ctx.arc(B[0], B[1], R * 0.92, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = Math.max(1.25, R * 0.08); ctx.setLineDash([R * 0.35, R * 0.3]);
+    ctx.save(); ctx.translate(B[0], B[1]); ctx.rotate(-spin * 0.6);
+    ctx.beginPath(); ctx.arc(0, 0, R * 0.58, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); ctx.setLineDash([]);
+    if (p.dir != null) {                       // the way the ball comes out
+      const a = -p.dir * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a);
+      const tip = [B[0] + c * R * 1.75, B[1] + sn * R * 1.75], base = [B[0] + c * R * 1.05, B[1] + sn * R * 1.05];
+      ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.75, R * 0.13); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(...base); ctx.lineTo(...tip); ctx.stroke();
+      ctx.fillStyle = col; ctx.beginPath();
+      ctx.moveTo(tip[0] + c * 4, tip[1] + sn * 4);
+      ctx.lineTo(tip[0] - c * 5 - sn * 5, tip[1] - sn * 5 + c * 5);
+      ctx.lineTo(tip[0] - c * 5 + sn * 5, tip[1] - sn * 5 - c * 5);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.font = `600 ${small ? 10.5 : 12}px ${UI_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    haloText('in', A[0], A[1] + R + 3, col);
+    // a ring sitting on a start point would put its label on the start label: move it above
+    // and an arrow pointing down would run through it: move it to the side
+    const onStart = lv.ballsL.some(b => Math.hypot(b.start[0] - p.bx, b.start[1] - p.by) < 1);
+    const down = p.dir != null && Math.sin(p.dir * Math.PI / 180) < -0.5;
+    if (down) { ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; haloText('out', B[0] - R - 5, B[1], col); }
+    else if (onStart) { ctx.textBaseline = 'bottom'; haloText('out', B[0], B[1] - R - 3, col); }
+    else haloText('out', B[0], B[1] + R + 3, col);
+  });
+
+  // keys: pick them all up to open the gates
+  const keys = sim ? sim.keys : lv.keysL.map(([x, y]) => ({ x, y, got: false }));
+  keys.forEach((kq, i) => {
+    let a = 1;
+    if (kq.got) { a = Math.max(0, 1 - (sim.t - kq.t) / 0.4); if (!a) return; }
+    const X = sx(kq.x), Y = sy(kq.y) - (kq.got ? (1 - a) * 12 : 0), u = KEY_R * s;
+    ctx.globalAlpha = a;
+    if (!reduceMotion && !kq.got) {
+      const ph = (time * 0.6 + i * 0.4) % 1;
+      ctx.strokeStyle = alpha(C.key, (1 - ph) * 0.35); ctx.lineWidth = 1.25;
+      ctx.beginPath(); ctx.arc(X, Y, u * (1.25 + ph), 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = C.bg; ctx.beginPath(); ctx.arc(X, Y, u * 1.25, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = alpha(C.key, 0.5); ctx.lineWidth = 1.25; ctx.stroke();
+    drawKey(X, Y, u, C.key);
+    ctx.globalAlpha = 1;
+  });
+
+  // targets: ink bullseyes, orange ones for the orange ball
+  const targets = sim ? sim.targets : lv.targets.map(([x, y, k]) => ({ x, y, ball: k, hit: false }));
   const R = TARGET_R * s;
   targets.forEach((tg, i) => {
-    const X = sx(tg.x), Y = sy(tg.y);
+    const X = sx(tg.x), Y = sy(tg.y), tc = tg.ball === 1 ? C.ball2 : C.ink;
     if (tg.hit) {
-      ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(X, Y, R, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = tc; ctx.beginPath(); ctx.arc(X, Y, R, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.75, R * 0.14); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath(); ctx.moveTo(X - R * 0.38, Y + R * 0.02); ctx.lineTo(X - R * 0.1, Y + R * 0.3); ctx.lineTo(X + R * 0.42, Y - R * 0.28); ctx.stroke();
     } else {
       if (!reduceMotion) {
         const ph = (time * 0.6 + i * 0.33) % 1;
-        ctx.strokeStyle = alpha(C.ink, (1 - ph) * 0.3); ctx.lineWidth = 1.25;
+        ctx.strokeStyle = alpha(tc, (1 - ph) * 0.3); ctx.lineWidth = 1.25;
         ctx.beginPath(); ctx.arc(X, Y, R * (1 + ph * 0.9), 0, Math.PI * 2); ctx.stroke();
       }
       ctx.fillStyle = C.bg; ctx.beginPath(); ctx.arc(X, Y, R, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 2.25; ctx.stroke();
+      ctx.strokeStyle = tc; ctx.lineWidth = 2.25; ctx.stroke();
       ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X, Y, R * 0.52, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(X, Y, Math.max(2, R * 0.16), 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = tc; ctx.beginPath(); ctx.arc(X, Y, Math.max(2, R * 0.16), 0, Math.PI * 2); ctx.fill();
     }
     ctx.font = labelFont;
     const label = pt(tg.x, tg.y);
     const lw = ctx.measureText(label).width;
     const right = X + R + 7 + lw < W - 4;
     ctx.textAlign = right ? 'left' : 'right'; ctx.textBaseline = 'middle';
-    haloText(label, right ? X + R + 7 : X - R - 7, Y - R * 0.95, tg.hit ? C.muted : C.ink);
+    haloText(label, right ? X + R + 7 : X - R - 7, Y - R * 0.95, tg.hit ? C.muted : tc);
   });
 
-  // ball trail
+  // ball trails
   if (sim) {
-    const tr = sim.trail;
-    if (sim.status === 'running') {
-      const n = Math.min(36, tr.length);
-      for (let k = 0; k < n; k++) {
-        const [x, y] = tr[tr.length - n + k];
-        ctx.fillStyle = alpha(C.ink, (k / n) * 0.22);
-        ctx.beginPath(); ctx.arc(sx(x), sy(y), 1.25 + (k / n) * 2.5, 0, Math.PI * 2); ctx.fill();
+    for (const bl of sim.balls) {
+      const tr = bl.trail, tc = bl.k ? C.ball2 : C.ink;
+      if (sim.status === 'running' && !bl.out) {
+        const n = Math.min(36, tr.length);
+        for (let k = 0; k < n; k++) {
+          const [x, y] = tr[tr.length - n + k];
+          if (x !== x) continue;
+          ctx.fillStyle = alpha(tc, (k / n) * 0.22);
+          ctx.beginPath(); ctx.arc(sx(x), sy(y), 1.25 + (k / n) * 2.5, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (tr.length > 1) {
+        ctx.strokeStyle = alpha(tc, 0.35); ctx.lineWidth = 1.5; ctx.setLineDash([1, 5]); ctx.lineCap = 'round';
+        ctx.beginPath(); tracePath(tr, sx, sy); ctx.stroke();
+        ctx.setLineDash([]);
       }
-    } else if (tr.length > 1) {
-      ctx.strokeStyle = alpha(C.ink, 0.35); ctx.lineWidth = 1.5; ctx.setLineDash([1, 5]); ctx.lineCap = 'round';
-      ctx.beginPath(); tr.forEach(([x, y], i) => (i ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y)))); ctx.stroke();
-      ctx.setLineDash([]);
     }
   }
 
-  // ball: glossy ink sphere with a white marker that shows its spin
+  // balls: glossy spheres with a white marker that shows the spin
   const ballSim = sim || state.preview;
-  const b = ballSim ? ballSim.ball : { x: stx, y: sty, angle: 0 };
-  const bx = sx(b.x), by = sy(b.y), br = BALL_R * s;
-  ctx.save();
-  ctx.shadowColor = 'rgba(28,34,48,.28)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
-  const grad = ctx.createRadialGradient(bx - br * 0.38, by - br * 0.42, br * 0.05, bx, by, br);
-  grad.addColorStop(0, '#9aa3b5'); grad.addColorStop(0.35, '#3a4256'); grad.addColorStop(1, C.ink);
-  ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = 'rgba(255,255,255,.9)';
-  ctx.beginPath(); ctx.arc(bx + Math.cos(b.angle) * br * 0.58, by - Math.sin(b.angle) * br * 0.58, Math.max(1.3, br * 0.16), 0, Math.PI * 2); ctx.fill();
+  const balls = ballSim ? ballSim.balls : lv.ballsL.map((d, k) => ({ k, x: d.start[0], y: d.start[1], angle: 0 }));
+  for (const b of balls) {
+    const bx = sx(b.x), by = sy(b.y), br = BALL_R * s;
+    ctx.save();
+    ctx.shadowColor = 'rgba(28,34,48,.28)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+    const grad = ctx.createRadialGradient(bx - br * 0.38, by - br * 0.42, br * 0.05, bx, by, br);
+    if (b.k) { grad.addColorStop(0, '#ffe2bd'); grad.addColorStop(0.35, '#f59a3c'); grad.addColorStop(1, '#b65a08'); }
+    else { grad.addColorStop(0, '#9aa3b5'); grad.addColorStop(0.35, '#3a4256'); grad.addColorStop(1, C.ink); }
+    ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    ctx.beginPath(); ctx.arc(bx + Math.cos(b.angle) * br * 0.58, by - Math.sin(b.angle) * br * 0.58, Math.max(1.3, br * 0.16), 0, Math.PI * 2); ctx.fill();
+  }
 
   // hover: the point on the nearest curve, labelled like a graphing calculator
   if (state.hover) {
@@ -1274,6 +1607,27 @@ function draw(time) {
       ctx.fillText(text, tx + 7, ty + 11.5);
     }
   }
+}
+// a path through trail points; a NaN point (a trip through a portal) breaks the line
+function tracePath(tr, sx, sy) {
+  let pen = false;
+  for (const [x, y] of tr) {
+    if (x !== x) { pen = false; continue; }
+    if (pen) ctx.lineTo(sx(x), sy(y)); else { ctx.moveTo(sx(x), sy(y)); pen = true; }
+  }
+}
+function drawKey(X, Y, u, col) {
+  ctx.save(); ctx.translate(X, Y); ctx.rotate(-0.5);
+  ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.75, u * 0.2); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(-u * 0.45, 0, u * 0.32, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-u * 0.13, 0); ctx.lineTo(u * 0.8, 0);
+  ctx.moveTo(u * 0.55, 0); ctx.lineTo(u * 0.55, u * 0.3); ctx.moveTo(u * 0.8, 0); ctx.lineTo(u * 0.8, u * 0.36);
+  ctx.stroke(); ctx.restore();
+}
+function drawLock(X, Y, u, col) {
+  ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.25, u * 0.2);
+  ctx.fillRect(X - u * 0.6, Y - u * 0.1, u * 1.2, u * 0.85);
+  ctx.beginPath(); ctx.arc(X, Y - u * 0.1, u * 0.38, Math.PI, 0); ctx.stroke();
 }
 function roundRect(x, y, w, h, r) {
   ctx.beginPath();
@@ -1386,7 +1740,7 @@ function afterChange() {
   const lv = level();
   state.exprs[lv.id] = state.rows.map(r => r.src);
   state.preview = new Sim(lv, liveRows().map(r => r.res.fn));
-  if (state.sim) { state.ghost = state.sim.trail.slice(); state.sim = null; }
+  if (state.sim) { state.ghost = state.sim.balls.map(b => b.trail.slice()); state.sim = null; }
   hideCard(); setPill('idle'); renderTally();
   saveStore();
 }
@@ -1418,8 +1772,16 @@ function renderNote() {
   $('noteGoal').textContent = lv.goal;
 
   const items = [];
-  if (lv.v0) items.push(['cannon', 'The ball is fired from a cannon']);
+  const multi = lv.ballsL.length > 1;
+  if (multi) items.push(['balls', 'Two balls roll at once. Orange targets need the orange ball']);
+  if (lv.ballsL.some(b => b.v0)) items.push(['cannon', multi ? 'Fired from a cannon' : 'The ball is fired from a cannon']);
   if (lv.wallsR.length) items.push(['wall', 'Walls are solid']);
+  if (lv.padsR.length) items.push(['pad', 'Springy pads bounce at full speed']);
+  if (lv.keysL.length) items.push(['keyicon', lv.keysL.length > 1 ? 'Pick up every key to open the gates' : 'Pick up the key to open the gate']);
+  if (lv.portalsL.length) items.push(['portal', lv.portalsL.some(p => p.dir != null)
+    ? 'Portals keep the speed: in at the swirl, out of the ring along its arrow' : 'Portals keep the speed: in at the swirl, out at the ring']);
+  if (lv.fieldsR.some(f => f.g < 0)) items.push(['flip', 'Gravity points up in blue zones']);
+  if (lv.fieldsR.some(f => f.g === 0)) items.push(['zerog', 'No gravity in purple zones']);
   if (lv.noGraphR.length) items.push(['hole', 'No graph in hatched areas']);
   if (lv.hazardsR.length) items.push(['red', 'Don’t touch red']);
   if (lv.maxLines) items.push(['lines', lv.maxLines === 1 ? 'One line only' : `At most ${lv.maxLines} lines`]);
@@ -1537,7 +1899,7 @@ function run() {
   }
   const live = liveRows();
   if (!live.length) { setPill('error', 'Type a function of x first'); state.rows[0].el.inp.focus(); return; }
-  if (state.sim) state.ghost = state.sim.trail.slice();
+  if (state.sim) state.ghost = state.sim.balls.map(b => b.trail.slice());
   const sim = new Sim(lv, live.map(r => r.res.fn));
   sim.chars = totalChars();
   state.sim = sim;
@@ -1560,7 +1922,7 @@ function finish(sim) {
 }
 
 function reset() {
-  if (state.sim) { state.ghost = state.sim.trail.slice(); state.sim = null; }
+  if (state.sim) { state.ghost = state.sim.balls.map(b => b.trail.slice()); state.sim = null; }
   hideCard(); setPill('idle');
 }
 
@@ -1574,7 +1936,8 @@ function loadLevel(i) {
   const srcs = state.exprs[lv.id] && state.exprs[lv.id].length ? state.exprs[lv.id] : [lv.starter];
   state.rows = [];
   for (const src of srcs.slice(0, maxRows())) { const row = { src, color: nextColor(), hidden: false }; compileRow(row); state.rows.push(row); }
-  cv.setAttribute('aria-label', `Graph for level ${levelCode(state.level)}: the ball starts at ${pt(...lv.start)}; ${lv.targets.length > 1 ? 'targets' : 'target'} at ${lv.targets.map(t => pt(...t)).join(', ')}`);
+  const starts = lv.ballsL.length > 1 ? `the balls start at ${lv.ballsL.map(b => pt(...b.start)).join(' and ')}` : `the ball starts at ${pt(...lv.start)}`;
+  cv.setAttribute('aria-label', `Graph for level ${levelCode(state.level)}: ${starts}; ${lv.targets.length > 1 ? 'targets' : 'target'} at ${lv.targets.map(t => pt(t[0], t[1])).join(', ')}`);
   renderRows(); renderNav(); renderNote(); afterChange();
 }
 
@@ -1595,7 +1958,8 @@ function frame(now) {
       if (shown !== lastShown) {
         lastShown = shown;
         const hit = sim.targets.filter(t => t.hit).length;
-        setPill('running', `Rolling · ${(shown / 10).toFixed(1)} s · can climb to y ≈ ${fmt(reachY(sim.ball), 1)}${sim.targets.length > 1 ? ` · ${hit}/${sim.targets.length} targets` : ''}`);
+        const climb = sim.multi || sim.level.exotic ? '' : ` · can climb to y ≈ ${fmt(reachY(sim.ball), 1)}`;
+        setPill('running', `Rolling · ${(shown / 10).toFixed(1)} s${climb}${sim.targets.length > 1 ? ` · ${hit}/${sim.targets.length} targets` : ''}`);
       }
     }
   }
