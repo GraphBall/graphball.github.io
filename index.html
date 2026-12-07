@@ -154,7 +154,13 @@ button { font: inherit; color: inherit; }
 .note-title { font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
 .note-goal { font-size: 16px; font-weight: 500; color: var(--ink); text-wrap: pretty; margin: 0; }
 .note-hint { font-size: 14px; color: var(--ink-2); margin: 0; text-wrap: pretty; }
-.note-hint.locked { color: var(--muted); }
+.hint { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 4px; }
+.btn.hint-btn { height: 30px; padding: 0 12px 0 10px; gap: 6px; font-size: 13.5px; }
+.btn.hint-btn svg { width: 14px; height: 14px; flex: none; }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn:disabled:hover { border-color: var(--line); }
+.hint-wait { font-size: 13px; color: var(--muted); }
+.note-hint:focus { outline: none; }
 .legend { list-style: none; margin: 4px 0 2px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .legend li { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); }
 .sw { width: 16px; height: 12px; border-radius: 2px; flex: none; }
@@ -317,7 +323,11 @@ button { font: inherit; color: inherit; }
         <div class="note-title" id="noteTitle">Level 1 · Slope</div>
         <p class="note-goal" id="noteGoal"></p>
         <ul class="legend" id="legend" aria-label="On this level"></ul>
-        <p class="note-hint" id="noteHint"></p>
+        <div class="hint" id="hintBox">
+          <button class="btn hint-btn" id="hintBtn" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6a4.6 4.6 0 0 0-2.7 8.3c.5.4.8.9.8 1.5v.4h3.8v-.4c0-.6.3-1.1.8-1.5A4.6 4.6 0 0 0 8 1.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.2 14.2h3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Show hint</button>
+          <span class="hint-wait" id="hintWait"></span>
+        </div>
+        <p class="note-hint" id="noteHint" aria-live="polite" hidden></p>
       </div>
 
       <ol class="rows" id="rows"></ol>
@@ -1794,15 +1804,19 @@ function renderNote() {
   }));
   legend.hidden = !items.length;
 
-  const el = $('noteHint'), runs = state.runs[id] || 0;
-  if (state.best[id] != null || runs >= 2) {
-    el.className = 'note-hint';
-    el.textContent = `Hint: ${lv.hint}`;
-  } else {
-    el.className = 'note-hint locked';
-    const n = 2 - runs;
-    el.textContent = `A hint appears after ${n} more run${n === 1 ? '' : 's'}.`;
-  }
+  renderHint();
+}
+
+// the hint stays behind a button that unlocks after two runs of the level
+const hintShown = new Set();
+function renderHint() {
+  const lv = level(), runs = state.runs[lv.id] || 0, shown = hintShown.has(lv.id);
+  $('hintBox').hidden = shown;
+  $('noteHint').hidden = !shown;
+  if (shown) { $('noteHint').textContent = `Hint: ${lv.hint}`; return; }
+  const n = Math.max(0, 2 - runs);
+  $('hintBtn').disabled = n > 0;
+  $('hintWait').textContent = n > 0 ? `Unlocks after ${n} more run${n === 1 ? '' : 's'}` : '';
 }
 
 const LOCK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
@@ -1923,7 +1937,7 @@ function finish(sim) {
 
 function reset() {
   if (state.sim) { state.ghost = state.sim.balls.map(b => b.trail.slice()); state.sim = null; }
-  hideCard(); setPill('idle');
+  hideCard(); setPill('idle'); renderHint();
 }
 
 function loadLevel(i) {
@@ -2001,6 +2015,10 @@ $('lvLabel').addEventListener('click', e => { e.stopPropagation(); $('menu').hid
 $('menu').addEventListener('click', e => e.stopPropagation());
 document.addEventListener('click', () => { if (!$('menu').hidden) closeMenu(); });
 $('resetBtn').addEventListener('click', reset);
+$('hintBtn').addEventListener('click', () => {
+  hintShown.add(level().id); renderHint();
+  $('noteHint').setAttribute('tabindex', '-1'); $('noteHint').focus({ preventScroll: true });
+});
 $('addBtn').addEventListener('click', () => addRow());
 $('addRow').addEventListener('click', () => addRow());
 document.addEventListener('keydown', e => {
