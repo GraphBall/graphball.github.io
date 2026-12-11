@@ -115,6 +115,12 @@ button { font: inherit; color: inherit; }
 .mlv.done::after { content: "✓"; position: absolute; top: 1px; right: 4px; font-size: 10px; color: var(--ok); }
 .mlv[aria-current="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .mlv[aria-current="true"]::after { color: #9be0b4; }
+.mlv.medaled::after { content: none; }
+.mlv .medal { position: absolute; top: 3px; right: 3px; width: 10px; height: 10px; }
+.mlv[aria-current="true"] .medal { box-shadow: inset 0 0 0 1.5px var(--edge), 0 0 0 1.5px #fff; }
+.menu-medals { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 8px 10px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.menu-medals > span { display: inline-flex; align-items: center; gap: 5px; }
+.menu-medals b { font-weight: 600; color: var(--ink); }
 .mlv:disabled { cursor: default; color: #b6bcc6; background: var(--bg); border-style: dashed; }
 .mlv svg { width: 13px; height: 13px; }
 .mlv:focus-visible { outline: 2px solid var(--c1); outline-offset: 1px; }
@@ -322,8 +328,39 @@ button { font: inherit; color: inherit; }
 .card .t b::before { content: "✓"; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ok); color: #fff; font-size: 12px; }
 .card .t span { font-size: 13.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; padding-left: 28px; }
 .card .acts { display: flex; gap: 8px; }
+.card .t b.medaled::before { display: none; }
+.card .t b .medal { width: 20px; height: 20px; }
+.card .t .goal { color: var(--muted); }
+.card .t code { font: italic 400 15px var(--font-math); color: var(--ink); }
 
-@media (prefers-reduced-motion: reduce) { .pill[data-s="running"] .dot { animation: none; } }
+/* medals: fewer characters earn a better one. The author's is an ink coin like the ball */
+.medal {
+  --m: #c98552; --hi: #f3c8a2; --edge: #9c5a2b;
+  display: inline-block; flex: none; width: 14px; height: 14px; border-radius: 50%; position: relative;
+  background: radial-gradient(circle at 34% 30%, var(--hi) 0 16%, var(--m) 66%);
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+}
+.medal.silver { --m: #bcc3cc; --hi: #f7f8fa; --edge: #8a929e; }
+.medal.gold { --m: #f0c03a; --hi: #fff4c2; --edge: #b8860b; }
+.medal.author { --m: var(--ink); --hi: #8a93a6; --edge: #000; }
+.medal.author::after {
+  content: ""; position: absolute; inset: 24%; background: #fff;
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+.medal.pop { animation: pop .55s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes pop { from { transform: scale(.2); } }
+.ladder { display: flex; flex-wrap: wrap; gap: 6px; margin: 5px 0 8px; }
+.rung {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 5px; border-radius: 999px;
+  border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.rung b { font-weight: 600; color: var(--ink-2); }
+.rung:not(.got) .medal { filter: grayscale(1); opacity: .4; }
+.rung.got { background: var(--panel-2); color: var(--ink-2); }
+.rung.got b { color: var(--ink); }
+.rung.now { border-color: var(--ink-2); box-shadow: inset 0 0 0 .5px var(--ink-2); }
+
+@media (prefers-reduced-motion: reduce) { .pill[data-s="running"] .dot, .medal.pop { animation: none; } }
 
 @media (max-width: 860px) {
   html, body { height: auto; }
@@ -394,7 +431,9 @@ button { font: inherit; color: inherit; }
 
       <div class="foot">
         <div class="tally" id="tally"></div>
+        <div class="ladder" id="ladder" aria-label="Medals for this level"></div>
         <div class="save-note" id="saveNote" role="status">Progress is saved in this browser</div>
+        <div>Fewer characters earn a better medal. Spaces don’t count</div>
         <div>Enter runs · Shift+Enter adds a line · Esc resets</div>
         <div>The ball barely slows as it rolls. It loses energy when it lands at an angle to your graph or hits a wall</div>
         <div>Limit a line to part of the graph with <b>{x &lt; 0}</b> or <b>{-2 &lt; x &lt; 3}</b></div>
@@ -470,123 +509,124 @@ const GROUPS = [
 
 // Rectangles are [x0, y0, x1, y1]. walls: solid, the ball bounces off and no graph inside.
 // noGraph: hatched, your graph is cut there but the ball can pass. hazards: red, touching ends the run.
+// author: the shortest solution we know of (the author medal). ref: a plain solution that follows the hint (sets bronze).
 const LEVELS = [
-  { id: '01_slope', group: 0, name: 'Slope', start: [-8, 4], targets: [[6, -3]], par: 4, starter: '-x/5 + 2',
+  { id: '01_slope', group: 0, name: 'Slope', start: [-8, 4], targets: [[6, -3]], author: ['-x/2'], ref: ['-x/2'], starter: '-x/5 + 2',
     goal: 'Roll the ball into the target at (6, −3).',
     hint: 'A straight line through both points. Slope = rise ÷ run.' },
-  { id: '02_valley', group: 0, name: 'Valley', start: [-8, 5], targets: [[6, 3]], par: 6, starter: '-x/2',
+  { id: '02_valley', group: 0, name: 'Valley', start: [-8, 5], targets: [[6, 3]], author: ['xx/12'], ref: ['x^2/12'], starter: '-x/2',
     noGraph: [[-2, 1, 2, 6.5]],
     goal: 'Roll down under the hatched box, then back up to (6, 3).',
     hint: 'x^2 makes a valley. Divide it to make it wider.' },
-  { id: '03_wave', group: 0, name: 'Wave', start: [-9, 4], targets: [[-5, 3], [-1, 0], [3, 1.2], [7.5, -1]], par: 10, starter: 'sin(x)',
+  { id: '03_wave', group: 0, name: 'Wave', start: [-9, 4], targets: [[-5, 3], [-1, 0], [3, 1.2], [7.5, -1]], author: ['sinx-x/3'], ref: ['sin(x)-x/3'], starter: 'sin(x)',
     goal: 'Touch all four targets in one run.',
     hint: 'Tilt a wave downhill: sin(x) plus a negative slope.' },
-  { id: '04_leap', group: 0, name: 'Leap', start: [-9, 5], targets: [[5, -1]], par: 6, starter: '-x/2', noGraph: [[0, -99, 99, 99]],
+  { id: '04_leap', group: 0, name: 'Leap', start: [-9, 5], targets: [[5, -1]], author: ['xx/16'], ref: ['x^2/16'], starter: '-x/2', noGraph: [[0, -99, 99, 99]],
     goal: 'The graph ends at x = 0. Fly the ball into (5, −1).',
     hint: 'A ramp that flattens out at x = 0 launches the ball sideways.' },
-  { id: '05_gap', group: 0, name: 'Gap', start: [-9, 5], targets: [[7, -4]], par: 8, starter: '-x/2', noGraph: [[-2, -99, 2, 99]],
+  { id: '05_gap', group: 0, name: 'Gap', start: [-9, 5], targets: [[7, -4]], author: ['2', '-x/2'], ref: ['-2tanh(x)-x/4'], starter: '-x/2', noGraph: [[-2, -99, 2, 99]],
     goal: 'Jump the gap between x = −2 and x = 2, then reach (7, −4).',
     hint: 'The far side has to sit below the ball in flight. Try a cliff like -tanh(x), or two lines limited with {x < -2} and {x > 2}.' },
 
-  { id: '2-1_bridge', group: 1, name: 'Low Bridge', start: [-9, 4], targets: [[8, -3]], par: 6, starter: '-7x/17 + 0.3',
+  { id: '2-1_bridge', group: 1, name: 'Low Bridge', start: [-9, 4], targets: [[8, -3]], author: ['-3', '3/x'], ref: ['-x/3-1'], starter: '-7x/17 + 0.3',
     walls: [[-1, 0.5, 1, 6.5]],
     goal: 'Get under the low bridge and reach (8, −3).',
     hint: 'Grey walls are solid. Dip your graph below y = 0 where the bridge is.' },
-  { id: '2-2_lava', group: 1, name: 'Lava Lake', start: [-9, 4], targets: [[9, 1.5]], par: 8, starter: '(x-1)^2/30 - 1',
+  { id: '2-2_lava', group: 1, name: 'Lava Lake', start: [-9, 4], targets: [[9, 1.5]], author: ['xx/24-2'], ref: ['x^2/24-2'], starter: '(x-1)^2/30 - 1',
     walls: [[-1, -1, 1, 6.5]], hazards: [[-6, -6.5, 6, -2.2]],
     goal: 'Slip between the wall and the lava, then climb to (9, 1.5).',
     hint: 'A wide valley whose lowest point sits just above the lava, around y = −2.' },
-  { id: '2-3_cheese', group: 1, name: 'Swiss Cheese', start: [-9, 5], targets: [[9, -1.5]], par: 13, starter: '-x/2',
+  { id: '2-3_cheese', group: 1, name: 'Swiss Cheese', start: [-9, 5], targets: [[9, -1.5]], author: ['-.6x', '-2'], ref: ['-2cbrt(x+2)+1'], starter: '-x/2',
     noGraph: [[-6, -6.5, -3, 2.5], [-1, -0.5, 2, 6.5], [4, -6.5, 7, -3]],
     goal: 'Your graph is cut wherever it crosses a hatched hole. Reach (9, −1.5).',
     hint: 'Stay high over the first hole, then drop fast before the second. A cliff like -tanh(x) or -cbrt(x), shifted left, does it.' },
-  { id: '2-4_switchback', group: 1, name: 'Switchback', start: [-9, 5], targets: [[-8, -4]], par: 16, starter: '-x/5 + 3',
+  { id: '2-4_switchback', group: 1, name: 'Switchback', start: [-9, 5], targets: [[-8, -4]], author: ['-3x-27', '-4'], ref: ['-x/5+3 {x<5}', 'x/5-3'], starter: '-x/5 + 3',
     walls: [[-10.5, 0, 4, 0.6], [9.4, -6.5, 10.5, 6.5]],
     goal: 'The target is under the shelf, back on the left. Reach (−8, −4).',
     hint: 'One graph can’t go both ways. Stop the first line with {x < 5} and add a second line below that slopes back to the left.' },
-  { id: '2-5_pipe', group: 1, name: 'Pipe', start: [-9.5, 3.6], targets: [[9.5, -2.5]], par: 24, starter: '1.2sin(x) - x/3',
+  { id: '2-5_pipe', group: 1, name: 'Pipe', start: [-9.5, 3.6], targets: [[9.5, -2.5]], author: ['sinx-x/3-.5'], ref: ['sin(x)-x/3', 'sin(x)-x/3+1.3'], starter: '1.2sin(x) - x/3',
     hazards: corridor(x => 1.2 * Math.sin(x) - x / 3, { w: 1 }),
     goal: 'Follow the winding tunnel to (9.5, −2.5) without touching red.',
     hint: 'At speed the ball flies off the crests. Add a copy of your wave about 1.2 higher as a lid; the ball can’t pass through a graph.' },
 
-  { id: '3-1_cannon', group: 2, name: 'Cannon', start: [-9, -2], v0: [5, 8], targets: [[8.5, 2.5]], par: 6, starter: '-1',
+  { id: '3-1_cannon', group: 2, name: 'Cannon', start: [-9, -2], v0: [5, 8], targets: [[8.5, 2.5]], author: ['xx/45'], ref: ['x^2/45'], starter: '-1',
     noGraph: [[-10.5, -6.5, -3, 6.5]], hazards: [[-10.5, -6.5, 10.5, -4.5]],
     goal: 'The ball is fired from a cannon. Catch it and carry it up to (8.5, 2.5).',
     hint: 'A steep landing throws speed away. Catch the ball with a shallow curve that rises gently toward the target.' },
-  { id: '3-2_cup', group: 2, name: 'Hole in One', start: [-9, 5], targets: [[6.2, -4.2]], par: 9, starter: '-x/2',
+  { id: '3-2_cup', group: 2, name: 'Hole in One', start: [-9, 5], targets: [[6.2, -4.2]], author: ['8^xx^7+5'], ref: ['(x+5)^2/3'], starter: '-x/2',
     walls: [[4, -6.5, 4.4, -1], [8, -6.5, 8.4, -1], [4, -6.5, 8.4, -5.2]],
     noGraph: [[-3, -6.5, 10.5, 6.5]], hazards: [[-3, -6.5, 4, -5.2], [8.4, -6.5, 10.5, -5.2]],
     goal: 'No graph is allowed right of x = −3. Land the ball in the cup.',
     hint: 'Build a ski jump: a steep valley that curves up just before x = −3 throws the ball high.' },
-  { id: '3-3_slalom', group: 2, name: 'Slalom', start: [-9, 5], targets: [[8.5, -2.4]], par: 10, starter: '-x/2.5', maxLines: 1,
+  { id: '3-3_slalom', group: 2, name: 'Slalom', start: [-9, 5], targets: [[8.5, -2.4]], author: ['sinx-x/2'], ref: ['sin(x)-x/2'], starter: '-x/2.5', maxLines: 1,
     walls: [[-5.5, -6.5, -4.7, 3], [-1.5, 0.8, -0.7, 6.5], [0.7, -6.5, 1.5, -0.1], [4.8, -2.4, 5.6, 6.5]],
     goal: 'One line only. Weave over and under the gates to (8.5, −2.4).',
     hint: 'A downhill wave: crests over the low pillars, dips under the high ones. Fast balls leave the crests, so watch where they land.' },
-  { id: '3-4_zigzag', group: 2, name: 'Zigzag', start: [-9, 5], targets: [[0, 0.6], [8, -4.3]], par: 30, starter: '-x/6 + 3.5',
+  { id: '3-4_zigzag', group: 2, name: 'Zigzag', start: [-9, 5], targets: [[0, 0.6], [8, -4.3]], author: ['-2x-15', 'logx', '-5'], ref: ['-x/6+3.5 {x<6}', 'x/5 {x>-6}', '-x/5-3.5'], starter: '-x/6 + 3.5',
     walls: [[-10.5, 2, 5, 2.5], [-5, -1.5, 10.5, -1], [9.4, -1, 10.5, 6.5], [-10.5, -6.5, -9.4, 1.5]],
     goal: 'Work your way down three floors and touch both targets.',
     hint: 'One line per floor, each cut with { } so the ball drops to the next floor and turns around.' },
-  { id: '3-5_drop', group: 2, name: 'Last Drop', start: [-9, 5], targets: [[0, -1], [8, 2.2], [0, -4.3]], par: 13, starter: 'x^2/16 - 1', maxLines: 2,
+  { id: '3-5_drop', group: 2, name: 'Last Drop', start: [-9, 5], targets: [[0, -1], [8, 2.2], [0, -4.3]], author: ['xx/12-|x|/3'], ref: ['(|x|-3)^2/8-1'], starter: 'x^2/16 - 1', maxLines: 2,
     walls: [[-1.6, -6.5, -1.2, -3], [1.2, -6.5, 1.6, -3], [-1.6, -6.5, 1.6, -5.3]],
     noGraph: [[-1.2, -3, 1.2, 6.5]], hazards: [[-10.5, -6.5, -1.6, -5.3], [1.6, -6.5, 10.5, -5.3]],
     goal: 'Fly over the gap, swing up to (8, 2.2), then drop into the cup.',
     hint: 'Make a W: two valleys with a small hump at each edge of the gap. Start from (|x| − 3)^2 and scale it.' },
-  { id: '4-1_trade', group: 3, name: 'Trade Places', balls: [{ start: [-8, 3.2] }, { start: [6, 3.2] }], targets: [[4.5, 1.6, 0], [-6.5, 1.6, 1]], par: 6, starter: '-x/4',
+  { id: '4-1_trade', group: 3, name: 'Trade Places', balls: [{ start: [-8, 3.2] }, { start: [6, 3.2] }], targets: [[4.5, 1.6, 0], [-6.5, 1.6, 1]], author: ['xx/20'], ref: ['(x+1)^2/16'], starter: '-x/4',
     goal: 'Two balls, one graph. Send each ball to the target of its own color, on the other side.',
     hint: 'A valley swaps them. Put its lowest point halfway between the two balls, at x = −1.' },
-  { id: '4-2_sort', group: 3, name: 'Sorting', balls: [{ start: [-9, 5] }, { start: [-5, 1.5] }], targets: [[7.6, -4.6, 0], [3.4, -4.6, 1]], par: 6, starter: '-x/2 - 1',
+  { id: '4-2_sort', group: 3, name: 'Sorting', balls: [{ start: [-9, 5] }, { start: [-5, 1.5] }], targets: [[7.6, -4.6, 0], [3.4, -4.6, 1]], author: ['xx/16'], ref: ['(x+1)^2/16 {x<0}'], starter: '-x/2 - 1',
     walls: [[1.6, -6.5, 2, -3.5], [5.2, -6.5, 5.6, -3.5], [9.6, -6.5, 10, -3.5], [1.6, -6.5, 10, -5.4]], noGraph: [[0, -6.5, 10.5, 6.5]],
     goal: 'Both balls fly off the same ramp. Land each one in the bin with its own target.',
     hint: 'The black ball starts higher, so it is faster at the lip and flies farther.' },
-  { id: '4-3_tramp', group: 3, name: 'Trampoline', start: [-9, 4], targets: [[8.5, 1.5]], par: 4, starter: '-x/2 {x < -4}',
+  { id: '4-3_tramp', group: 3, name: 'Trampoline', start: [-9, 4], targets: [[8.5, 1.5]], author: ['-x/3'], ref: ['-x/3 {x<-4}'], starter: '-x/2 {x < -4}',
     pads: [[1, -4.6, 3, -4.2]], walls: [[6.5, -6.5, 10.5, 0.6]], noGraph: [[-4, -6.5, 6.5, 6.5]], hazards: [[-4, -6.5, 6.5, -4.6]],
     goal: 'Bounce off the springy pad and onto the ledge at (8.5, 1.5).',
     hint: 'The pad works like a mirror: the ball bounces back up as high as it fell.' },
-  { id: '4-4_upside', group: 3, name: 'Upside Down', start: [-8, -3], targets: [[6, -3]], par: 7, starter: 'x^2/16 - 1',
+  { id: '4-4_upside', group: 3, name: 'Upside Down', start: [-8, -3], targets: [[6, -3]], author: ['.1x-e'], ref: ['-x^2/20'], starter: 'x^2/16 - 1',
     fields: [[-10.5, -6.5, 10.5, 6.5, -1]], hazards: [[-10.5, 5.4, 10.5, 6.5]],
     goal: 'Gravity points up in this whole level, so the ball hangs under your graph. Reach (6, −3).',
     hint: 'Everything is flipped: a hill does the job a valley normally does.' },
-  { id: '4-5_wormhole', group: 3, name: 'Wormhole', start: [-9, 2.5], targets: [[8, 4.2]], par: 9, starter: '-x/4',
+  { id: '4-5_wormhole', group: 3, name: 'Wormhole', start: [-9, 2.5], targets: [[8, 4.2]], author: ['4', '12/x'], ref: ['(x+3)^2/12-3.5 {x<0}'], starter: '-x/4',
     portals: [[-3, -3.5, 4, 5]],
     goal: 'The target is higher than the ball starts. Find another way up.',
     hint: 'Roll into the swirl. The ball leaves the ring at the same speed and in the same direction, so give it something to land on.' },
-  { id: '5-1_skip', group: 4, name: 'Skipping Stone', start: [-9, 0], targets: [[8.8, -2.2]], par: 6, starter: '-x/2 - 5 {x < -4}',
+  { id: '5-1_skip', group: 4, name: 'Skipping Stone', start: [-9, 0], targets: [[8.8, -2.2]], author: ['3/x'], ref: ['-x/8-2 {x<-4}'], starter: '-x/2 - 5 {x < -4}',
     pads: [[-2.2, -3.6, -0.8, -3.2], [1.3, -3.6, 2.7, -3.2], [4.8, -3.6, 6.2, -3.2]], noGraph: [[-4, -6.5, 10.5, 6.5]], hazards: [[-4, -6.5, 10.5, -4.6]],
     goal: 'Skip the ball across the lava on the springy pads to reach (8.8, −2.2).',
     hint: 'Pads keep the speed, so every hop is a copy of the first. Make one hop match the spacing between the pads.' },
-  { id: '5-2_astro', group: 4, name: 'Asteroids', start: [-9, 4], targets: [[8.5, 5]], par: 9, starter: '-x/3',
+  { id: '5-2_astro', group: 4, name: 'Asteroids', start: [-9, 4], targets: [[8.5, 5]], author: ['x+.8^x'], ref: ['(x+5)^2/8-1 {x<-3}'], starter: '-x/3',
     fields: [[-3, -6.5, 10.5, 6.5, 0]], noGraph: [[-3, -6.5, 10.5, 6.5]], hazards: [[0.2, 2.6, 1.6, 4], [3.6, 4.4, 5, 5.8], [3.2, -1.4, 4.6, 0], [6, 1.4, 7.4, 2.8], [-1.4, -3.4, 0, -2], [1.4, -5, 2.8, -3.6], [-1, 4.8, 0.4, 6.2], [6.6, -3, 8, -1.6]],
     goal: 'There is no gravity in the purple zone. Fly the ball through the asteroids to (8.5, 5).',
     hint: 'With no gravity the ball flies in a straight line. Find a clear line to the target, then make your ramp leave along it.' },
-  { id: '5-3_trapdoor', group: 4, name: 'Trapdoor', start: [-9, 4], targets: [[-3, -4.2]], par: 14, starter: '-x/3',
+  { id: '5-3_trapdoor', group: 4, name: 'Trapdoor', start: [-9, 4], targets: [[-3, -4.2]], author: ['xx/20-1.5'], ref: ['(x+1)^2/24-1.5'], starter: '-x/3',
     keys: [[6.5, 1]], gates: [[-4.8, -2, -1.2, -1.6]], walls: [[-5.2, -6.5, -4.8, -1.6], [-1.2, -6.5, -0.8, -1.6], [-5.2, -6.5, -0.8, -5.6]], noGraph: [[-4.8, -6.5, -1.2, 6.5]],
     goal: 'The target is right below you, under a locked trapdoor. The key is far to the right.',
     hint: 'Roll across the trapdoor, take the key and let the ball swing back. With almost no friction it returns nearly as high as it left.' },
-  { id: '5-4_rickety', group: 4, name: 'Rickety Bridge', start: [-9, 2.5], targets: [[7.5, 0]], par: 9, starter: '-x/5 - 1 {x < -4}',
+  { id: '5-4_rickety', group: 4, name: 'Rickety Bridge', start: [-9, 2.5], targets: [[7.5, 0]], author: ['-x/3', '-1'], ref: ['(x+5)^2/6 {x<-4}', 'x/5-2 {x>4}'], starter: '-x/5 - 1 {x < -4}',
     keys: [[-2.5, -0.85]], gates: [[-4, -1.6, 4, -1.2]], noGraph: [[-4, -6.5, 4, 6.5]], hazards: [[-4, -6.5, 4, -5]],
     goal: 'Cross the bridge to (7.5, 0). Careful: the key opens every gate, and the bridge is a gate.',
     hint: 'Don\'t touch the key. Tip the end of your ramp up so the ball hops over the key and lands on the bridge past it.' },
-  { id: '5-5_halfturn', group: 4, name: 'Half Turn', balls: [{ start: [-7, -1.2] }, { start: [7, 1.2] }], targets: [[-1.2, -1.6, 0], [1.2, 1.6, 1]], par: 9, starter: 'x/4',
+  { id: '5-5_halfturn', group: 4, name: 'Half Turn', balls: [{ start: [-7, -1.2] }, { start: [7, 1.2] }], targets: [[-1.2, -1.6, 0], [1.2, 1.6, 1]], author: ['4.5/x'], ref: ['4sin(x/3)'], starter: 'x/4',
     fields: [[-10.5, 0, 10.5, 6.5, -1]],
     goal: 'Above the x-axis gravity points up. One graph has to carry the black ball on top and the orange ball hanging underneath.',
     hint: 'The two halves match after a half turn about the origin. A graph that looks the same when turned upside down, like sin(x), treats both balls alike.' },
-  { id: '6-1_team', group: 5, name: 'Teamwork', balls: [{ start: [-9, 5] }, { start: [-5.5, 2] }], targets: [[0.5, -4.6, 1]], par: 17, starter: '-x/2 - 0.5',
+  { id: '6-1_team', group: 5, name: 'Teamwork', balls: [{ start: [-9, 5] }, { start: [-5.5, 2] }], targets: [[0.5, -4.6, 1]], author: ['(x+3)^2/8', 'x/3'], ref: ['0.08(x+2)^2 {x<-1}', 'x/2-2 {x>2}'], starter: '-x/2 - 0.5',
     keys: [[7.5, 2.6]], gates: [[-1, -2.6, 2, -2.2]], walls: [[-1.4, -6.5, -1, -1], [2, -6.5, 2.4, -1]], noGraph: [[-1, -6.5, 2, 6.5]],
     goal: 'The orange target is locked in the vault. The black ball has to jump the gap and fetch the key.',
     hint: 'The orange ball is slower. Let it drop onto the vault door while the black ball clears the gap and rolls up to the key.' },
-  { id: '6-2_billiards', group: 5, name: 'Billiards', start: [-9, 4], targets: [[7, 4]], par: 6, starter: '-x/2 - 1',
+  { id: '6-2_billiards', group: 5, name: 'Billiards', start: [-9, 4], targets: [[7, 4]], author: ['sinx'], ref: ['-(x+9.5)^2/10+3.25 {x<-3}'], starter: '-x/2 - 1',
     fields: [[-3, -5, 10, 5, 0]], pads: [[-3, 5, 10.4, 5.4], [-3, -5.4, 10.4, -5], [10, -5.4, 10.4, 5.4]], noGraph: [[-3, -6.5, 10.5, 6.5]], hazards: [[1, -1, 2, 5], [-10.5, -6.5, 10.5, -5.4], [-3.4, -5, -3, -1]],
     goal: 'A zero-gravity table with springy cushions. Get around the red post to (7, 4).',
     hint: 'On the table the ball flies in a straight line. Bank it off the bottom cushion so it rebounds up past the post.' },
-  { id: '6-3_chain', group: 5, name: 'Chain Reaction', start: [-9, 5], targets: [[9, -3.2]], par: 11, starter: '-x/2 {x < -6}',
+  { id: '6-3_chain', group: 5, name: 'Chain Reaction', start: [-9, 5], targets: [[9, -3.2]], author: ['9+38/x'], ref: ['-x/5+2 {x<-6}', '(x-7)^2/12-4 {x>5}'], starter: '-x/2 {x < -6}',
     portals: [[1, 1.5, 2.5, -4.4]], pads: [[-3.5, -5.4, -1.5, -5]], keys: [[4.2, -2.2]], gates: [[7, -6.5, 7.4, 6.5]], noGraph: [[-6, -6.5, 5, 6.5]], hazards: [[-6, -6.5, 5, -5], [0.5, -5, 1.5, 0.4], [0.5, 2.6, 1.5, 6.5]],
     goal: 'Pad, portal, key, gate: set off the whole chain. You only draw the start and the finish.',
     hint: 'The ring keeps the ball\'s direction, so the angle of your first ramp decides where it comes out. Aim it through the key, then catch it past x = 5.' },
-  { id: '6-4_fork', group: 5, name: 'Fork in the Road', balls: [{ start: [-9, 5] }, { start: [-6, 2.5] }], targets: [[4, -4, 0], [7, 3.4, 1]], par: 14, starter: '-x/3 - 1.5',
+  { id: '6-4_fork', group: 5, name: 'Fork in the Road', balls: [{ start: [-9, 5] }, { start: [-6, 2.5] }], targets: [[4, -4, 0], [7, 3.4, 1]], author: ['e+2/x', '-4'], ref: ['(x+4)^2/16-1.5 {x<-2}', '-0.5(x+2)-1.25 {x>-2}'], starter: '-x/3 - 1.5',
     portals: [[0.5, -2.5, 7, 5.2, -90]], noGraph: [[5.8, -6.5, 8.2, 6.5]], hazards: [[5.8, -6.5, 8.2, -4.6]],
     goal: 'The orange ball has to take the portal to its target. The black ball must not: its ring is over lava.',
     hint: 'The black ball is faster. Put a little ramp just before the swirl so the black ball hops over it and the orange ball rolls in.' },
-  { id: '6-5_accel', group: 5, name: 'Accelerator', start: [-9, 1.5], targets: [[8, 5]], par: 12, starter: '-x/5 - 0.5',
+  { id: '6-5_accel', group: 5, name: 'Accelerator', start: [-9, 1.5], targets: [[8, 5]], author: ['xx/20+x/5-1'], ref: ['1.2-0.36(x+9) {x<-4.5}', '-0.42-0.4(x+4.5) {-4.5<x<3.5}', '(x-3.5)^2/2-0.4(x-3.5)-3.62 {x>3.5}'], starter: '-x/5 - 0.5',
     portals: [[-2, -1, -9, 1.5, 0]],
     goal: 'The target is far too high to reach. Every trip through the portal lifts the ball a little. Build an accelerator.',
     hint: 'Run a slope from the start through the swirl. Each lap comes out faster, until the ball flies right over the ring. Catch it with a ramp up to the target.' },
@@ -2032,13 +2072,55 @@ function afterChange() {
 }
 
 function totalChars() { return liveRows().reduce((n, r) => n + r.res.chars, 0); }
+
+/* ---- medals: the fewer characters, the better the medal. The author medal matches the shortest
+   solution we know of; gold, silver and bronze leave more and more room above it. ---- */
+const MEDALS = ['Bronze', 'Silver', 'Gold', 'Author'];
+// most characters each medal allows, bronze first
+function medalLimits(lv) {
+  if (!lv.limits) {
+    // A = the author's shortest known solution; ref = a clean solution that follows the hint, which always earns bronze
+    // unless it is far longer than the author's (over 3A + 12)
+    const len = ls => ls.reduce((n, s) => n + compile(s).chars, 0);
+    const a = len(lv.author), r = lv.ref ? len(lv.ref) : 0;
+    const [g, s, b] = lv.medals || [a + Math.max(1, Math.round(a / 5)), a + Math.max(3, Math.round(a / 2)), Math.max(2 * a + 4, Math.min(r, 3 * a + 12))];
+    lv.limits = [b, s, g, a];
+  }
+  return lv.limits;
+}
+// 0 bronze … 3 author, or -1 for no medal
+function medalFor(lv, chars) {
+  if (chars == null) return -1;
+  const L = medalLimits(lv);
+  for (let k = 3; k >= 0; k--) if (chars <= L[k]) return k;
+  return -1;
+}
+function medalEl(k) {
+  const i = document.createElement('i');
+  i.className = `medal ${MEDALS[k].toLowerCase()}`;
+  i.setAttribute('aria-hidden', 'true');
+  return i;
+}
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
 function renderTally() {
-  const lv = level(), best = state.best[lv.id], n = totalChars();
+  const lv = level(), best = state.best[lv.id], n = totalChars(), L = medalLimits(lv);
+  const now = medalFor(lv, n), got = medalFor(lv, best);
   const el = $('tally');
   el.replaceChildren();
-  const b = document.createElement('b'); b.textContent = `${n} character${n === 1 ? '' : 's'}`;
-  el.append(b, document.createTextNode(` · par ${lv.par}`));
-  if (best != null) el.append(document.createTextNode(` · your best ${best}${best <= lv.par ? ' ★' : ''}`));
+  const b = document.createElement('b'); b.textContent = plural(n, 'character');
+  el.append(b, document.createTextNode(n ? ` · ${now >= 0 ? `enough for ${now === 3 ? 'the author medal' : MEDALS[now].toLowerCase()}` : 'too long for a medal'}` : ''));
+  if (best != null) el.append(document.createTextNode(` · your best ${best}`));
+  $('ladder').replaceChildren(...L.map((lim, k) => {
+    const r = document.createElement('span');
+    r.className = 'rung' + (k <= got ? ' got' : '') + (n && k === now ? ' now' : '');
+    r.title = `${MEDALS[k]} medal: ${plural(lim, 'character')} or fewer${k <= got ? '. You have it' : ''}`;
+    const nb = document.createElement('b'); nb.textContent = lim;
+    r.append(medalEl(k), `${MEDALS[k]} `, nb);
+    return r;
+  }));
+  $('ladder').setAttribute('aria-label', `Medals for this level: ${L.map((lim, k) => `${MEDALS[k]} at ${lim}`).join(', ')}` +
+    (got >= 0 ? `. You have ${MEDALS[got].toLowerCase()}` : ''));
 }
 
 const levelCode = i => `${LEVELS[i].group + 1}-${LEVELS.filter((l, k) => k < i && l.group === LEVELS[i].group).length + 1}`;
@@ -2114,7 +2196,19 @@ function renderNav() {
 
 function renderMenu() {
   const menu = $('menu');
-  menu.replaceChildren(...GROUPS.map((g, gi) => {
+  const tally = [0, 0, 0, 0];
+  LEVELS.forEach(l => { const k = medalFor(l, state.best[l.id]); if (k >= 0) tally[k]++; });
+  const sum = document.createElement('div'); sum.className = 'menu-medals';
+  if (tally.some(Boolean)) {
+    sum.setAttribute('aria-label', `Your medals: ${[3, 2, 1, 0].map(k => `${tally[k]} ${MEDALS[k].toLowerCase()}`).join(', ')}`);
+    sum.append('Your medals', ...[3, 2, 1, 0].map(k => {
+      const s = document.createElement('span'); s.title = `${MEDALS[k]} medals`;
+      const b = document.createElement('b'); b.textContent = tally[k];
+      s.append(medalEl(k), b);
+      return s;
+    }));
+  } else sum.textContent = 'Solve levels in fewer characters to earn medals';
+  menu.replaceChildren(sum, ...GROUPS.map((g, gi) => {
     const box = document.createElement('div'); box.className = 'menu-group';
     const head = document.createElement('div'); head.className = 'menu-head';
     const b = document.createElement('b'); b.textContent = `${gi + 1} · ${g.name}`;
@@ -2129,8 +2223,11 @@ function renderMenu() {
       btn.disabled = !open;
       if (k === state.level) btn.setAttribute('aria-current', 'true');
       if (open) btn.textContent = n + 1; else btn.innerHTML = LOCK_SVG;
-      btn.title = open ? `${levelCode(k)} ${LEVELS[k].name}` : `${levelCode(k)} is locked`;
-      btn.setAttribute('aria-label', `Level ${levelCode(k)}, ${open ? LEVELS[k].name : 'locked'}${isSolved(k) ? ', solved' : ''}`);
+      const m = medalFor(LEVELS[k], state.best[LEVELS[k].id]);
+      if (m >= 0) { btn.classList.add('medaled'); btn.append(medalEl(m)); }
+      const won = m >= 0 ? `, ${MEDALS[m].toLowerCase()} medal` : '';
+      btn.title = open ? `${levelCode(k)} ${LEVELS[k].name}${won ? ` · ${MEDALS[m]} medal` : ''}` : `${levelCode(k)} is locked`;
+      btn.setAttribute('aria-label', `Level ${levelCode(k)}, ${open ? LEVELS[k].name : 'locked'}${isSolved(k) ? ', solved' : ''}${won}`);
       btn.addEventListener('click', () => { closeMenu(); loadLevel(k); });
       row.append(btn);
     });
@@ -2149,18 +2246,39 @@ function setPill(s, text) {
   $('pillText').textContent = text || (s === 'idle' ? 'Press Run to drop the ball' : '');
 }
 function hideCard() { $('card').hidden = true; }
-function showCard(sim) {
+function showCard(sim, prevBest) {
   const lv = level(), el = $('card');
-  const chars = sim.chars;
+  const chars = sim.chars, L = medalLimits(lv), A = L[3];
+  const k = medalFor(lv, chars), fresh = k > medalFor(lv, prevBest);
   const next = state.level + 1 < LEVELS.length ? state.level + 1 : -1;
   const allDone = LEVELS.every(l => state.best[l.id] != null);
   const newGroup = next >= 0 && LEVELS[next].group !== lv.group;
   el.replaceChildren();
   const t = document.createElement('div'); t.className = 't';
-  const h = document.createElement('b'); h.textContent = allDone && next < 0 ? 'Every level solved' : `${lv.name} solved`;
+  const h = document.createElement('b');
+  if (k >= 0) {
+    const m = medalEl(k);
+    if (fresh && !reduceMotion) m.classList.add('pop');
+    h.classList.add('medaled'); h.append(m);
+  }
+  h.append(allDone && next < 0 ? 'Every level solved' : `${lv.name} solved`);
   const sub = document.createElement('span');
-  sub.textContent = `${chars} character${chars === 1 ? '' : 's'} · ${chars <= lv.par ? 'at or under par ★' : `par is ${lv.par}`} · ${fmt(sim.t)} s`;
-  t.append(h, sub);
+  sub.textContent = `${k >= 0 ? `${fresh && prevBest != null ? 'New: ' : ''}${MEDALS[k]} medal · ` : ''}${plural(chars, 'character')} · ${fmt(sim.t)} s`;
+  // what to aim for next, or how it compares with the author's own solution
+  const goal = document.createElement('span'); goal.className = 'goal';
+  const pk = medalFor(lv, prevBest);
+  if (prevBest != null && prevBest < chars) goal.textContent = `Your best is ${prevBest}${pk >= 0 ? `, ${MEDALS[pk].toLowerCase()} medal` : ''}`;
+  else if (k < 0) goal.textContent = `Bronze at ${L[0]} or fewer`;
+  else if (k < 3) goal.textContent = `${MEDALS[k + 1]} at ${L[k + 1]} or fewer`;
+  else {
+    goal.append(chars < A ? `Shorter than the author’s ${A}! The author’s solution: ` : 'You matched the author. Theirs: ');
+    // one chip per line, so a multi-line solution reads as separate graphs
+    lv.author.forEach((line, i) => {
+      if (i) goal.append(i === lv.author.length - 1 ? ' and ' : ', ');
+      const c = document.createElement('code'); c.textContent = line; goal.append(c);
+    });
+  }
+  t.append(h, sub, goal);
   const acts = document.createElement('div'); acts.className = 'acts';
   if (next >= 0) {
     const nb = document.createElement('button'); nb.type = 'button'; nb.className = 'btn run';
@@ -2169,7 +2287,7 @@ function showCard(sim) {
     acts.append(nb);
   }
   const kb = document.createElement('button'); kb.type = 'button'; kb.className = 'btn';
-  kb.textContent = chars <= lv.par ? 'Keep playing' : 'Try it shorter';
+  kb.textContent = k === 3 ? 'Keep playing' : 'Try it shorter';
   kb.addEventListener('click', () => { hideCard(); setPill('idle'); const r = state.rows[state.focus] || state.rows[0]; r.el.inp.focus(); });
   acts.append(kb);
   el.append(t, acts);
@@ -2204,7 +2322,7 @@ function finish(sim) {
     const prev = state.best[lv.id];
     if (prev == null || sim.chars < prev) state.best[lv.id] = sim.chars;
     saveStore(true); renderNav(); renderTally();
-    setPill('solved'); showCard(sim);
+    setPill('solved'); showCard(sim, prev);
   } else {
     setPill('missed', sim.reason);
   }

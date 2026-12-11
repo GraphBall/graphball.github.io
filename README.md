@@ -6,7 +6,7 @@ Play it at https://graphball.github.io/
 
 - 30 levels in six groups: First Curves, Roadblocks, Trick Shots, New Toys, Twists, Contraptions
 - Each level unlocks when you solve the one before it
-- Par is the number of characters to beat
+- Medals for short solutions: bronze, silver and gold, and the author medal for matching the shortest solution we know of. Every character counts except spaces
 - Play as a guest and your progress is saved in your browser, or make an account with a username and password to keep it on any device
 
 The whole game, physics included, is the single file `index.html`. Accounts are stored in a Supabase database; `supabase/setup.sql` creates the tables and functions it uses.
