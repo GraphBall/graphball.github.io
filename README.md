@@ -2,11 +2,11 @@
 
 A graphing-calculator puzzle game. Type functions of x, and a ball rolls along your graphs. Get it past walls, holes in the plane and red zones, through portals, off springy pads and through upside-down gravity, into every target.
 
+Play it at https://graphball.github.io/
+
 - 30 levels in six groups: First Curves, Roadblocks, Trick Shots, New Toys, Twists, Contraptions
 - Each level unlocks when you solve the one before it
 - Par is the number of characters to beat
-- Progress is saved in your browser
+- Play as a guest and your progress is saved in your browser, or make an account with a username and password to keep it on any device
 
-Play it by opening `index.html` in a browser, or on the GitHub Pages site for this repository.
-
-The whole game, physics included, is the single file `index.html`. There is no build step and no server.
+The whole game, physics included, is the single file `index.html`. Accounts are stored in a Supabase database; `supabase/setup.sql` creates the tables and functions it uses.

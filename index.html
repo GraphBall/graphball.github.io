@@ -120,6 +120,56 @@ button { font: inherit; color: inherit; }
 .mlv:focus-visible { outline: 2px solid var(--c1); outline-offset: 1px; }
 .score { margin-left: auto; flex: none; font-size: 13.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .score b { color: var(--ink); font-weight: 600; }
+/* account: sign in on the public website (absent inside claude.ai) */
+.acct { position: relative; flex: none; }
+.acct-btn {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 6px;
+  height: 32px; padding: 0 11px 0 9px; border-radius: 8px; border: 1px solid var(--line); max-width: 170px;
+  font-size: 13.5px; font-weight: 600; color: var(--ink);
+}
+.acct-btn.in { border-color: transparent; background: var(--panel-2); }
+.acct-btn:hover { border-color: #c7ccd4; }
+.acct-btn:focus-visible { outline: 2px solid var(--c1); }
+.acct-btn svg { width: 15px; height: 15px; flex: none; color: var(--ink-2); }
+.acct-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 210px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 6px;
+  box-shadow: 0 16px 40px rgba(28, 34, 48, .16); display: grid; gap: 2px;
+}
+.acct-menu p { margin: 6px 10px 8px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.acct-menu p b { color: var(--ink); font-weight: 600; }
+.acct-menu button { all: unset; box-sizing: border-box; cursor: pointer; padding: 8px 10px; border-radius: 8px; font-size: 14px; font-weight: 600; }
+.acct-menu button:hover { background: var(--panel-2); }
+.acct-menu button:focus-visible { outline: 2px solid var(--c1); }
+.auth {
+  border: 0; padding: 0; border-radius: 14px; width: min(380px, calc(100vw - 32px)); color: var(--ink); background: var(--bg);
+  box-shadow: 0 24px 64px rgba(28, 34, 48, .28);
+}
+.auth::backdrop { background: rgba(28, 34, 48, .38); }
+.auth form { display: grid; gap: 12px; padding: 22px 22px 16px; }
+.auth h2 { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.auth h2 i {
+  width: 18px; height: 18px; border-radius: 50%; display: block; flex: none;
+  background: radial-gradient(circle at 35% 32%, #8a93a6 0 12%, var(--ink) 62%); box-shadow: 0 1px 2px rgba(28, 34, 48, .35);
+}
+.auth-sub { margin: -4px 0 2px; font-size: 14.5px; color: var(--ink-2); text-wrap: pretty; }
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; border-radius: 9px; background: var(--panel-2); border: 1px solid var(--line); }
+.auth-tabs button { all: unset; box-sizing: border-box; cursor: pointer; height: 32px; border-radius: 7px; text-align: center; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.auth-tabs button[aria-selected="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 2px rgba(28, 34, 48, .14); }
+.auth-tabs button:focus-visible { outline: 2px solid var(--c1); }
+.auth label { display: grid; gap: 5px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+.auth input {
+  font: 16px var(--font-ui); color: var(--ink); background: var(--bg); height: 40px; padding: 0 12px;
+  border: 1px solid #cfd4db; border-radius: 8px; width: 100%;
+}
+.auth input:focus { outline: 2px solid var(--c1); outline-offset: -1px; border-color: transparent; }
+.auth-note { margin: 0; font-size: 13px; color: var(--muted); text-wrap: pretty; }
+.auth-err { margin: 0; font-size: 13.5px; color: var(--err); text-wrap: pretty; }
+.btn.auth-go { justify-content: center; height: 40px; margin-top: 2px; }
+.auth-guest { all: unset; cursor: pointer; justify-self: center; padding: 4px 10px; border-radius: 6px; font-size: 14px; color: var(--ink-2); }
+.auth-guest:hover { color: var(--ink); text-decoration: underline; }
+.auth-guest:focus-visible { outline: 2px solid var(--c1); }
 
 .workspace { display: grid; grid-template-columns: minmax(330px, 380px) minmax(0, 1fr); min-height: 0; }
 
@@ -308,6 +358,13 @@ button { font: inherit; color: inherit; }
       <div class="menu" id="menu" hidden></div>
     </nav>
     <div class="score">solved <b id="solvedCount">0/5</b></div>
+    <div class="acct" id="acct" hidden>
+      <button class="acct-btn" id="acctBtn" type="button" aria-expanded="false"></button>
+      <div class="acct-menu" id="acctMenu" hidden>
+        <p>Signed in as <b id="acctName"></b></p>
+        <button type="button" id="signOutBtn">Sign out</button>
+      </div>
+    </div>
   </header>
 
   <div class="workspace">
@@ -351,6 +408,23 @@ button { font: inherit; color: inherit; }
     </section>
   </div>
 </div>
+
+<dialog class="auth" id="auth" aria-labelledby="authTitle" aria-describedby="authSub">
+  <form id="authForm" novalidate>
+    <h2 id="authTitle"><i aria-hidden="true"></i>Save your progress</h2>
+    <p class="auth-sub" id="authSub"></p>
+    <div class="auth-tabs" role="tablist" aria-label="Account">
+      <button type="button" role="tab" id="tabIn" aria-selected="false">Sign in</button>
+      <button type="button" role="tab" id="tabUp" aria-selected="true">Create account</button>
+    </div>
+    <label>Username<input id="authName" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20"></label>
+    <label>Password<input id="authPass" name="password" type="password" autocomplete="new-password" maxlength="72"></label>
+    <p class="auth-note" id="authNote"></p>
+    <p class="auth-err" id="authErr" role="alert" hidden></p>
+    <button class="btn run auth-go" id="authGo" type="submit">Create account</button>
+    <button class="auth-guest" id="authGuest" type="button">Play as guest</button>
+  </form>
+</dialog>
 
 <script>
 (() => {
@@ -1060,6 +1134,14 @@ const cv = $('graph'), ctx = cv.getContext('2d');
 const rowsEl = $('rows');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const STORE_KEY = 'graphball.v2';
+/* Accounts on the public website: a username and password per player, kept in a small Supabase
+   database (graphball-tools/supabase-setup.sql). Off while the URL is blank, and inside claude.ai,
+   where progress already follows the viewer's own account. The key is the project's public key. */
+const ACCOUNTS = { url: 'https://kfwecdoofrwnwsqbnlpt.supabase.co', key: 'sb_publishable_I1aMHPRXJRK7BJGJuR5sBw__QLqU1U-' };
+const SESSION_KEY = 'graphball.account', GUEST_KEY = 'graphball.guest';
+const acct = { on: false, name: '', token: '' };
+// guests keep progress under STORE_KEY; a signed-in player's copy is cached under their name
+const storeKey = () => acct.token ? 'graphball.acct.' + acct.name.toLowerCase() : STORE_KEY;
 const UI_FONT = '"Source Sans 3", "Segoe UI", system-ui, sans-serif';
 const PALETTE = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
 
@@ -1074,9 +1156,9 @@ const level = () => LEVELS[state.level];
 
 function loadStore() {
   try {
-    const v2 = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    const v2 = JSON.parse(localStorage.getItem(storeKey()) || 'null');
     if (v2) return v2;
-    const v1 = JSON.parse(localStorage.getItem('graphball.v1') || 'null');   // earlier single-function version
+    const v1 = acct.token ? null : JSON.parse(localStorage.getItem('graphball.v1') || 'null');   // earlier single-function version
     if (v1) {
       const exprs = {};
       for (const [k, v] of Object.entries(v1.exprs || {})) exprs[k] = [String(v)];
@@ -1089,7 +1171,7 @@ const progressKey = b => JSON.stringify([b.level, b.exprs, b.best, b.runs]);
 const progressBody = () => ({ v: 2, level: state.level, exprs: state.exprs, best: state.best, runs: state.runs, savedAt: state.savedAt || 0 });
 function saveStore(soon) {
   if (!booting) { state.savedAt = Date.now(); touched = true; }
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(progressBody())); } catch { /* storage unavailable */ }
+  try { localStorage.setItem(storeKey(), JSON.stringify(progressBody())); } catch { /* storage unavailable */ }
   queueCloudSave(soon ? 300 : 1500);
 }
 
@@ -1100,9 +1182,11 @@ let booting = true, touched = false;
 const cloud = { ref: null, saving: false, again: false, timer: 0, first: true, lastKey: '' };
 function setSaveNote(where) {
   const el = $('saveNote');
-  el.textContent = where === 'account' ? 'Progress is saved to your claude.ai account'
+  el.textContent = where === 'account' ? (acct.on ? `Progress is saved to your account, ${acct.name}` : 'Progress is saved to your claude.ai account')
     : where === 'loading' ? 'Loading your saved progress…'
-    : where === 'stale' ? 'Can’t reach your saved progress right now. Using this browser’s copy.'
+    : where === 'stale' ? (acct.on ? 'Can’t reach the server right now. Your progress is kept in this browser and saved once it’s back.'
+      : 'Can’t reach your saved progress right now. Using this browser’s copy.')
+    : where === 'guest' ? 'Playing as a guest: progress is saved in this browser. Sign in to keep it on any device.'
     : 'Progress is saved in this browser';
 }
 function queueCloudSave(delay) {
@@ -1124,6 +1208,7 @@ async function flushCloud(retried) {
   } catch (e) {
     const code = e && e.code;
     if (code === 'unavailable' && !retried) { cloud.saving = false; setTimeout(() => flushCloud(true), 800 + Math.random() * 1200); return; }
+    if (code === 'unavailable' && acct.on) setSaveNote('stale');
     if (code === 'invalid_argument' || code === 'revoked' || code === 'not_granted' || code === 'capability_disabled') { cloud.ref = null; setSaveNote('browser'); }
   } finally {
     cloud.saving = false;
@@ -1158,13 +1243,14 @@ function mergeRemote(d) {
   cloud.first = false;
   if (changed) {
     renderNav(); renderNote(); renderTally();
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(progressBody())); } catch { /* storage unavailable */ }
+    try { localStorage.setItem(storeKey(), JSON.stringify(progressBody())); } catch { /* storage unavailable */ }
   }
   if (localAhead) queueCloudSave(300);
   else cloud.lastKey = progressKey(progressBody());        // already in step with the account copy
 }
 
 async function connectCloud() {
+  if (acct.on) return connectAccount();
   const use = window.claude && window.claude.use;
   if (typeof use !== 'function') { setSaveNote('browser'); return; }
   setSaveNote('loading');
@@ -1182,6 +1268,196 @@ async function connectCloud() {
       mergeRemote(snap.exists ? snap.data() : null);
     }, () => { clearTimeout(timer); cloud.ref = null; setSaveNote('browser'); });
   } catch { setSaveNote('browser'); }
+}
+
+/* ---- accounts (public website only) ---- */
+async function rpc(fn, args) {
+  const headers = { 'Content-Type': 'application/json', apikey: ACCOUNTS.key };
+  if (/^eyJ/.test(ACCOUNTS.key)) headers.Authorization = 'Bearer ' + ACCOUNTS.key;   // older JWT-style public keys
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const res = await fetch(`${ACCOUNTS.url.replace(/\/+$/, '')}/rest/v1/rpc/${fn}`,
+      { method: 'POST', headers, body: JSON.stringify(args), signal: ctl.signal });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.json();
+  } catch (e) {
+    throw Object.assign(new Error(String((e && e.message) || e)), { code: 'unavailable' });
+  } finally { clearTimeout(timer); }
+}
+
+// saves go through gb_save, which merges on the server and hands back the combined record
+const accountRef = () => ({
+  async set(body) {
+    const r = await rpc('gb_save', { p_token: acct.token, p_progress: body });
+    if (r && r.error === 'signed_out') { setTimeout(sessionLost); throw { code: 'revoked' }; }
+    if (!r || r.error) throw { code: 'invalid_argument' };
+    if (r.progress) absorbRemote(r.progress);
+  },
+});
+
+// take in solves made on another device; touches nothing the player is typing
+function absorbRemote(d) {
+  let changed = false;
+  for (const [k, v] of Object.entries(d.best || {})) if (typeof v === 'number' && !(state.best[k] <= v)) { state.best[k] = v; changed = true; }
+  for (const [k, v] of Object.entries(d.runs || {})) if (typeof v === 'number' && !((state.runs[k] || 0) >= v)) { state.runs[k] = v; changed = true; }
+  if (!changed) return;
+  renderNav(); renderNote(); renderTally();
+  try { localStorage.setItem(storeKey(), JSON.stringify(progressBody())); } catch { /* storage unavailable */ }
+}
+
+// two progress records into one: solves from both, the level and typed functions from b
+function mergeBodies(a, b) {
+  a = a || {}; b = b || {};
+  const best = Object.assign({}, a.best), runs = Object.assign({}, a.runs);
+  for (const [k, v] of Object.entries(b.best || {})) if (typeof v === 'number' && !(best[k] <= v)) best[k] = v;
+  for (const [k, v] of Object.entries(b.runs || {})) if (typeof v === 'number' && !(runs[k] >= v)) runs[k] = v;
+  return { v: 2, level: Number.isInteger(b.level) ? b.level : a.level, exprs: Object.assign({}, a.exprs, b.exprs),
+    best, runs, savedAt: Math.max(a.savedAt || 0, b.savedAt || 0) };
+}
+
+// put a progress record on screen
+function applyBody(b) {
+  b = b || {};
+  state.exprs = Object.assign({}, b.exprs); state.best = Object.assign({}, b.best); state.runs = Object.assign({}, b.runs);
+  state.savedAt = b.savedAt || 0;
+  let lvl = Number.isInteger(b.level) ? b.level : 0;
+  if (!isUnlocked(lvl)) lvl = LEVELS.findIndex((_, k) => !isSolved(k));
+  booting = true; hideCard(); loadLevel(Math.max(0, lvl)); booting = false;
+  renderNav(); renderTally(); setPill('idle');
+}
+
+function readSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+    if (s && typeof s.token === 'string' && typeof s.name === 'string') { acct.name = s.name; acct.token = s.token; }
+  } catch { /* storage unavailable */ }
+}
+
+async function connectAccount() {
+  renderAccount();
+  if (!acct.token) {
+    setSaveNote('guest');
+    let guest = false;
+    try { guest = localStorage.getItem(GUEST_KEY) === '1'; } catch { /* storage unavailable */ }
+    if (!guest) openAuth('first');
+    return;
+  }
+  setSaveNote('loading');
+  cloud.ref = accountRef(); cloud.first = true;
+  try {
+    const r = await rpc('gb_load', { p_token: acct.token });
+    if (r && r.error === 'signed_out') { sessionLost(); return; }
+    if (!r || r.error) throw r;
+    setSaveNote('account');
+    mergeRemote(r.progress);                     // resumes the account's place, and saves anything newer here
+  } catch {
+    cloud.first = false; setSaveNote('stale');   // keep playing from this browser's copy; saves retry on the next change
+  }
+}
+
+function enterAccount(r) {
+  const guest = progressBody();
+  acct.name = r.name; acct.token = r.token;
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ name: acct.name, token: acct.token })); localStorage.removeItem(GUEST_KEY); } catch { /* storage unavailable */ }
+  clearTimeout(cloud.timer);
+  cloud.ref = accountRef(); cloud.first = false; cloud.lastKey = '';
+  touched = false;
+  applyBody(mergeBodies(guest, r.progress));    // the account's place, plus anything solved as a guest
+  try { localStorage.setItem(storeKey(), JSON.stringify(progressBody())); } catch { /* storage unavailable */ }
+  queueCloudSave(300);
+  setSaveNote('account'); renderAccount();
+}
+
+function leaveAccount() {
+  clearTimeout(cloud.timer);
+  cloud.ref = null; cloud.first = true; cloud.lastKey = ''; cloud.again = false;
+  try {
+    localStorage.removeItem(storeKey()); localStorage.removeItem(SESSION_KEY); localStorage.setItem(GUEST_KEY, '1');
+  } catch { /* storage unavailable */ }
+  acct.name = ''; acct.token = '';
+  touched = false;
+  applyBody(loadStore());                       // back to this browser's guest progress
+  setSaveNote('guest'); renderAccount();
+}
+
+async function signOut() {
+  const token = acct.token;
+  if (cloud.ref) {                              // finish the last save first
+    clearTimeout(cloud.timer);
+    for (let i = 0; i < 40 && cloud.saving; i++) await new Promise(res => setTimeout(res, 100));
+    await flushCloud(true);
+  }
+  leaveAccount();
+  rpc('gb_sign_out', { p_token: token }).catch(() => { /* the session lapses unused */ });
+}
+
+function sessionLost() {
+  if (!acct.token) return;
+  const name = acct.name;
+  leaveAccount();
+  openAuth('expired');
+  $('authName').value = name;
+  $('authPass').focus();
+}
+
+const PERSON_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.3" r="2.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2.8 14.2c.6-2.8 2.7-4.4 5.2-4.4s4.6 1.6 5.2 4.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+function renderAccount() {
+  $('acct').hidden = !acct.on;
+  if (!acct.on) return;
+  const b = $('acctBtn'), signedIn = !!acct.token;
+  b.innerHTML = PERSON_SVG + '<span></span>';
+  b.lastChild.textContent = signedIn ? acct.name : 'Sign in';
+  b.classList.toggle('in', signedIn);
+  b.setAttribute('aria-haspopup', signedIn ? 'menu' : 'dialog');
+  b.setAttribute('aria-label', signedIn ? `Signed in as ${acct.name}` : 'Sign in or create an account');
+  $('acctName').textContent = acct.name;
+  closeAcctMenu();
+}
+function closeAcctMenu() { $('acctMenu').hidden = true; $('acctBtn').setAttribute('aria-expanded', 'false'); }
+
+const AUTH_ERRORS = {
+  bad_name: 'Usernames are 3 to 20 letters, numbers or _.',
+  bad_password: 'Passwords need at least 4 characters.',
+  name_taken: 'That username is taken. Pick another, or sign in if it’s yours.',
+  no_such_name: 'There’s no account with that username. Check the spelling, or create one.',
+  wrong_password: 'That password isn’t right.',
+  too_many_tries: 'Too many wrong passwords. Wait 5 minutes, then try again.',
+  network: 'Can’t reach the server. Check your connection and try again.',
+};
+let authMode = 'up';
+function setAuthMode(m) {
+  authMode = m;
+  $('tabIn').setAttribute('aria-selected', String(m === 'in'));
+  $('tabUp').setAttribute('aria-selected', String(m === 'up'));
+  $('authGo').textContent = m === 'up' ? 'Create account' : 'Sign in';
+  $('authPass').setAttribute('autocomplete', m === 'up' ? 'new-password' : 'current-password');
+  const solved = LEVELS.filter((_, k) => isSolved(k)).length;
+  const carry = solved ? ` The ${solved} level${solved === 1 ? '' : 's'} you’ve solved here ${m === 'up' ? 'come' : 'are added'} with you.` : '';
+  $('authNote').textContent = m === 'up'
+    ? 'Letters, numbers and _ only. There’s no password reset, so pick a password you’ll remember.' + carry
+    : carry.trim();
+  $('authNote').hidden = !$('authNote').textContent;
+  $('authErr').hidden = true;
+}
+function authError(code) {
+  const el = $('authErr');
+  el.textContent = AUTH_ERRORS[code] || 'Something went wrong. Please try again.';
+  el.hidden = false;
+}
+function openAuth(why) {
+  closeAcctMenu(); closeMenu();
+  $('authSub').textContent = why === 'expired' ? 'You’ve been signed out. Sign in again to keep saving your progress.'
+    : 'Sign in to keep your progress on any device, or play as a guest and keep it in this browser.';
+  setAuthMode(why === 'first' ? 'up' : 'in');
+  $('authName').value = ''; $('authPass').value = '';
+  const d = $('auth');
+  if (!d.open) d.showModal();
+  $('authName').focus();
+}
+function closeAuth() {
+  const d = $('auth');
+  if (d.open) d.close();
+  if (!acct.token) { try { localStorage.setItem(GUEST_KEY, '1'); } catch { /* storage unavailable */ } }
 }
 
 /* colours from the CSS tokens */
@@ -1862,7 +2138,7 @@ function renderMenu() {
     return box;
   }));
 }
-function openMenu() { renderMenu(); $('menu').hidden = false; $('lvLabel').setAttribute('aria-expanded', 'true'); }
+function openMenu() { closeAcctMenu(); renderMenu(); $('menu').hidden = false; $('lvLabel').setAttribute('aria-expanded', 'true'); }
 function closeMenu() { $('menu').hidden = true; $('lvLabel').setAttribute('aria-expanded', 'false'); }
 
 /* ---- run status ---- */
@@ -2013,7 +2289,39 @@ $('prevBtn').addEventListener('click', () => loadLevel(state.level - 1));
 $('nextBtn').addEventListener('click', () => loadLevel(state.level + 1));
 $('lvLabel').addEventListener('click', e => { e.stopPropagation(); $('menu').hidden ? openMenu() : closeMenu(); });
 $('menu').addEventListener('click', e => e.stopPropagation());
-document.addEventListener('click', () => { if (!$('menu').hidden) closeMenu(); });
+document.addEventListener('click', () => { if (!$('menu').hidden) closeMenu(); closeAcctMenu(); });
+$('acctBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  if (!acct.token) { openAuth('in'); return; }
+  const m = $('acctMenu'), open = m.hidden;
+  closeMenu(); m.hidden = !open; $('acctBtn').setAttribute('aria-expanded', String(open));
+  if (open) $('signOutBtn').focus();
+});
+$('acctMenu').addEventListener('click', e => e.stopPropagation());
+$('signOutBtn').addEventListener('click', () => { closeAcctMenu(); signOut(); $('acctBtn').focus(); });
+$('tabIn').addEventListener('click', () => { setAuthMode('in'); $('authName').focus(); });
+$('tabUp').addEventListener('click', () => { setAuthMode('up'); $('authName').focus(); });
+$('authGuest').addEventListener('click', closeAuth);
+$('auth').addEventListener('cancel', e => { e.preventDefault(); closeAuth(); });   // Esc means play as guest
+$('auth').addEventListener('keydown', e => e.stopPropagation());                  // game shortcuts stay off while it is open
+$('authForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('authName').value.trim(), pass = $('authPass').value, go = $('authGo');
+  if (go.disabled) return;
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) { authError('bad_name'); $('authName').focus(); return; }
+  if (pass.length < 4) { authError('bad_password'); $('authPass').focus(); return; }
+  const label = go.textContent;
+  go.disabled = true; go.textContent = authMode === 'up' ? 'Creating account…' : 'Signing in…'; $('authErr').hidden = true;
+  try {
+    const r = authMode === 'up'
+      ? await rpc('gb_sign_up', { p_name: name, p_password: pass, p_progress: progressBody() })
+      : await rpc('gb_sign_in', { p_name: name, p_password: pass });
+    if (!r || r.error || !r.token) { authError(r && r.error); return; }
+    $('auth').close();
+    enterAccount(r);
+  } catch { authError('network'); }
+  finally { go.disabled = false; go.textContent = label; }
+});
 $('resetBtn').addEventListener('click', reset);
 $('hintBtn').addEventListener('click', () => {
   hintShown.add(level().id); renderHint();
@@ -2023,7 +2331,7 @@ $('addBtn').addEventListener('click', () => addRow());
 $('addRow').addEventListener('click', () => addRow());
 document.addEventListener('keydown', e => {
   if (e.target.classList && e.target.classList.contains('expr')) return;
-  if (e.key === 'Escape') { if (!$('menu').hidden) { closeMenu(); $('lvLabel').focus(); } else reset(); }
+  if (e.key === 'Escape') { if (!$('menu').hidden) { closeMenu(); $('lvLabel').focus(); } else if (!$('acctMenu').hidden) { closeAcctMenu(); $('acctBtn').focus(); } else reset(); }
   else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') run();
 });
 
@@ -2039,6 +2347,8 @@ window.claude?.hot?.snapshot?.(() => ({ level: state.level, exprs: state.exprs, 
 
 function start(data) {
   data = data || {};
+  acct.on = !!ACCOUNTS.url && typeof (window.claude && window.claude.use) !== 'function';
+  if (acct.on) readSession();
   const saved = loadStore();
   state.exprs = Object.assign({}, saved.exprs, data.exprs);
   state.best = Object.assign({}, saved.best, data.best);
