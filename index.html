@@ -434,6 +434,7 @@ button { font: inherit; color: inherit; }
         <div class="ladder" id="ladder" aria-label="Medals for this level"></div>
         <div class="save-note" id="saveNote" role="status">Progress is saved in this browser</div>
         <div>Fewer characters earn a better medal. Spaces don’t count</div>
+        <div id="statsNote" hidden>Anonymous play counts, never your name, help tune the levels</div>
         <div>Enter runs · Shift+Enter adds a line · Esc resets</div>
         <div>The ball barely slows as it rolls. It loses energy when it lands at an angle to your graph or hits a wall</div>
         <div>Limit a line to part of the graph with <b>{x &lt; 0}</b> or <b>{-2 &lt; x &lt; 3}</b></div>
@@ -1311,18 +1312,52 @@ async function connectCloud() {
 }
 
 /* ---- accounts (public website only) ---- */
-async function rpc(fn, args) {
+function apiHeaders() {
   const headers = { 'Content-Type': 'application/json', apikey: ACCOUNTS.key };
   if (/^eyJ/.test(ACCOUNTS.key)) headers.Authorization = 'Bearer ' + ACCOUNTS.key;   // older JWT-style public keys
+  return headers;
+}
+const apiUrl = fn => `${ACCOUNTS.url.replace(/\/+$/, '')}/rest/v1/rpc/${fn}`;
+
+async function rpc(fn, args) {
+  const headers = apiHeaders();
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
   try {
-    const res = await fetch(`${ACCOUNTS.url.replace(/\/+$/, '')}/rest/v1/rpc/${fn}`,
+    const res = await fetch(apiUrl(fn),
       { method: 'POST', headers, body: JSON.stringify(args), signal: ctl.signal });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     return await res.json();
   } catch (e) {
     throw Object.assign(new Error(String((e && e.message) || e)), { code: 'unavailable' });
   } finally { clearTimeout(timer); }
+}
+
+/* ---- anonymous play stats (public website only) ----
+   A random id per browser, never a name. Events: visit, start (first time a level is opened on this page
+   load), solve and hint. Off inside claude.ai, without an accounts URL, and with Do Not Track or Global
+   Privacy Control. Fire and forget: a failed request changes nothing for the player. */
+const VISITOR_KEY = 'graphball.visitor';
+const stats = { on: false, id: '', started: new Set() };
+function statsInit() {
+  stats.on = acct.on && navigator.doNotTrack !== '1' && !navigator.globalPrivacyControl;
+  if (!stats.on) return;
+  try { stats.id = localStorage.getItem(VISITOR_KEY) || ''; } catch { /* storage unavailable */ }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(stats.id)) {
+    const b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;            // version 4 UUID
+    const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+    stats.id = `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+    try { localStorage.setItem(VISITOR_KEY, stats.id); } catch { /* storage unavailable */ }
+  }
+  $('statsNote').hidden = false;
+}
+function track(kind, d = {}) {
+  if (!stats.on) return;
+  const body = { p_visitor: stats.id, p_kind: kind, p_level: d.level || null, p_chars: d.chars ?? null, p_medal: d.medal ?? null,
+    p_runs: d.runs ?? null, p_secs: d.secs ?? null, p_signed_in: !!acct.token };
+  try {
+    fetch(apiUrl('gb_log'), { method: 'POST', headers: apiHeaders(), body: JSON.stringify(body), keepalive: true }).catch(() => {});
+  } catch { /* never let stats get in the way */ }
 }
 
 // saves go through gb_save, which merges on the server and hands back the combined record
@@ -2323,6 +2358,7 @@ function finish(sim) {
     if (prev == null || sim.chars < prev) state.best[lv.id] = sim.chars;
     saveStore(true); renderNav(); renderTally();
     setPill('solved'); showCard(sim, prev);
+    track('solve', { level: lv.id, chars: sim.chars, medal: medalFor(lv, sim.chars), runs: state.runs[lv.id] || 1, secs: Math.round(sim.t * 100) / 100 });
   } else {
     setPill('missed', sim.reason);
   }
@@ -2347,6 +2383,7 @@ function loadLevel(i) {
   const starts = lv.ballsL.length > 1 ? `the balls start at ${lv.ballsL.map(b => pt(...b.start)).join(' and ')}` : `the ball starts at ${pt(...lv.start)}`;
   cv.setAttribute('aria-label', `Graph for level ${levelCode(state.level)}: ${starts}; ${lv.targets.length > 1 ? 'targets' : 'target'} at ${lv.targets.map(t => pt(t[0], t[1])).join(', ')}`);
   renderRows(); renderNav(); renderNote(); afterChange();
+  if (!stats.started.has(lv.id)) { stats.started.add(lv.id); track('start', { level: lv.id }); }
 }
 
 /* ---- loop ---- */
@@ -2443,6 +2480,7 @@ $('authForm').addEventListener('submit', async e => {
 $('resetBtn').addEventListener('click', reset);
 $('hintBtn').addEventListener('click', () => {
   hintShown.add(level().id); renderHint();
+  track('hint', { level: level().id });
   $('noteHint').setAttribute('tabindex', '-1'); $('noteHint').focus({ preventScroll: true });
 });
 $('addBtn').addEventListener('click', () => addRow());
@@ -2467,6 +2505,7 @@ function start(data) {
   data = data || {};
   acct.on = !!ACCOUNTS.url && typeof (window.claude && window.claude.use) !== 'function';
   if (acct.on) readSession();
+  statsInit(); track('visit');
   const saved = loadStore();
   state.exprs = Object.assign({}, saved.exprs, data.exprs);
   state.best = Object.assign({}, saved.best, data.best);

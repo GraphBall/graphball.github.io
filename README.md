@@ -8,5 +8,6 @@ Play it at https://graphball.github.io/
 - Each level unlocks when you solve the one before it
 - Medals for short solutions: bronze, silver and gold, and the author medal for matching the shortest solution we know of. Every character counts except spaces
 - Play as a guest and your progress is saved in your browser, or make an account with a username and password to keep it on any device
+- Anonymous play counts show which levels people get stuck on. Each browser gets a random id, never a name, and browsers with Do Not Track send nothing
 
-The whole game, physics included, is the single file `index.html`. Accounts are stored in a Supabase database; `supabase/setup.sql` creates the tables and functions it uses.
+The whole game, physics included, is the single file `index.html`. Accounts are stored in a Supabase database; `supabase/setup.sql` creates the tables and functions it uses, and `supabase/stats.sql` adds the play counts.
