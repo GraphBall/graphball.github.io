@@ -1179,7 +1179,7 @@ const STORE_KEY = 'graphball.v2';
    database (graphball-tools/supabase-setup.sql). Off while the URL is blank, and inside claude.ai,
    where progress already follows the viewer's own account. The key is the project's public key. */
 const ACCOUNTS = { url: 'https://kfwecdoofrwnwsqbnlpt.supabase.co', key: 'sb_publishable_I1aMHPRXJRK7BJGJuR5sBw__QLqU1U-' };
-const SESSION_KEY = 'graphball.account', GUEST_KEY = 'graphball.guest';
+const SESSION_KEY = 'graphball.account';
 const acct = { on: false, name: '', token: '' };
 // guests keep progress under STORE_KEY; a signed-in player's copy is cached under their name
 const storeKey = () => acct.token ? 'graphball.acct.' + acct.name.toLowerCase() : STORE_KEY;
@@ -1410,13 +1410,7 @@ function readSession() {
 
 async function connectAccount() {
   renderAccount();
-  if (!acct.token) {
-    setSaveNote('guest');
-    let guest = false;
-    try { guest = localStorage.getItem(GUEST_KEY) === '1'; } catch { /* storage unavailable */ }
-    if (!guest) openAuth('first');
-    return;
-  }
+  if (!acct.token) { setSaveNote('guest'); return; }   // no dialog on arrival: Sign in in the header opens it
   setSaveNote('loading');
   cloud.ref = accountRef(); cloud.first = true;
   try {
@@ -1433,7 +1427,7 @@ async function connectAccount() {
 function enterAccount(r) {
   const guest = progressBody();
   acct.name = r.name; acct.token = r.token;
-  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ name: acct.name, token: acct.token })); localStorage.removeItem(GUEST_KEY); } catch { /* storage unavailable */ }
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ name: acct.name, token: acct.token })); } catch { /* storage unavailable */ }
   clearTimeout(cloud.timer);
   cloud.ref = accountRef(); cloud.first = false; cloud.lastKey = '';
   touched = false;
@@ -1447,7 +1441,7 @@ function leaveAccount() {
   clearTimeout(cloud.timer);
   cloud.ref = null; cloud.first = true; cloud.lastKey = ''; cloud.again = false;
   try {
-    localStorage.removeItem(storeKey()); localStorage.removeItem(SESSION_KEY); localStorage.setItem(GUEST_KEY, '1');
+    localStorage.removeItem(storeKey()); localStorage.removeItem(SESSION_KEY);
   } catch { /* storage unavailable */ }
   acct.name = ''; acct.token = '';
   touched = false;
@@ -1523,7 +1517,7 @@ function openAuth(why) {
   closeAcctMenu(); closeMenu();
   $('authSub').textContent = why === 'expired' ? 'You’ve been signed out. Sign in again to keep saving your progress.'
     : 'Sign in to keep your progress on any device, or play as a guest and keep it in this browser.';
-  setAuthMode(why === 'first' ? 'up' : 'in');
+  setAuthMode('in');
   $('authName').value = ''; $('authPass').value = '';
   const d = $('auth');
   if (!d.open) d.showModal();
@@ -1532,7 +1526,6 @@ function openAuth(why) {
 function closeAuth() {
   const d = $('auth');
   if (d.open) d.close();
-  if (!acct.token) { try { localStorage.setItem(GUEST_KEY, '1'); } catch { /* storage unavailable */ } }
 }
 
 /* colours from the CSS tokens */
