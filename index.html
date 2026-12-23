@@ -283,6 +283,20 @@ button { font: inherit; color: inherit; }
 .add-row:focus-visible { outline: 2px solid var(--c1); outline-offset: -2px; }
 .add-row b { width: 20px; text-align: center; font-size: 20px; font-weight: 400; margin-left: 0; }
 
+/* first visit only: points at the Level 1-1 formula until the first run */
+.nudge {
+  position: relative; margin: 12px 16px 4px; padding: 9px 13px;
+  background: var(--ink); color: #fff; border-radius: 8px; font-size: 14.5px; line-height: 1.4;
+  box-shadow: 0 4px 14px rgba(28, 34, 48, .18); animation: nudge-in .35s ease-out;
+}
+.nudge::before {
+  content: ""; position: absolute; top: -6px; left: 70px; width: 12px; height: 12px;
+  background: var(--ink); transform: rotate(45deg); border-radius: 2px;
+}
+.nudge b { font-weight: 700; }
+@keyframes nudge-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .nudge { animation: none; } }
+
 .keys { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 16px 6px; }
 .key {
   all: unset; cursor: pointer; min-width: 22px; text-align: center;
@@ -425,6 +439,7 @@ button { font: inherit; color: inherit; }
       </div>
 
       <ol class="rows" id="rows"></ol>
+      <p class="nudge" id="nudge" hidden>This formula draws the blue line the ball rolls on. Change it, then press <b>Run</b>.</p>
       <button class="add-row" id="addRow" type="button"><b aria-hidden="true">+</b>Add a function</button>
 
       <div class="keys" id="keys" aria-label="Insert into the current function"></div>
@@ -525,9 +540,9 @@ const LEVELS = [
   { id: '04_leap', group: 0, name: 'Leap', start: [-9, 5], targets: [[5, -1]], author: ['xx/16'], ref: ['x^2/16'], starter: '-x/2', noGraph: [[0, -99, 99, 99]],
     goal: 'The graph ends at x = 0. Fly the ball into (5, −1).',
     hint: 'A ramp that flattens out at x = 0 launches the ball sideways.' },
-  { id: '05_gap', group: 0, name: 'Gap', start: [-9, 5], targets: [[7, -4]], author: ['2', '-x/2'], ref: ['-2tanh(x)-x/4'], starter: '-x/2', noGraph: [[-2, -99, 2, 99]],
+  { id: '05_gap', group: 0, name: 'Gap', start: [-9, 5], targets: [[7, -4]], author: ['2', '-x/2'], ref: ['-x/2', '2'], starter: '-x/2', noGraph: [[-2, -99, 2, 99]],
     goal: 'Jump the gap between x = −2 and x = 2, then reach (7, −4).',
-    hint: 'The far side has to sit below the ball in flight. Try a cliff like -tanh(x), or two lines limited with {x < -2} and {x > 2}.' },
+    hint: 'Keep your slope and add a second line that is just a number, like 1. That makes a flat ledge: the ball leaves its edge level, flies over the gap and lands lower down your slope. Try a few heights.' },
 
   { id: '2-1_bridge', group: 1, name: 'Low Bridge', start: [-9, 4], targets: [[8, -3]], author: ['-3', '3/x'], ref: ['-x/3-1'], starter: '-7x/17 + 0.3',
     walls: [[-1, 0.5, 1, 6.5]],
@@ -2162,7 +2177,13 @@ function isUnlocked(i) {
 }
 const maxRows = () => Math.min(MAX_ROWS, level().maxLines || MAX_ROWS);
 
+// first-visit pointer at the formula: Level 1-1 only, until the first run there
+function renderNudge() {
+  $('nudge').hidden = !(state.level === 0 && !state.runs[LEVELS[0].id] && !isSolved(0));
+}
+
 function renderNote() {
+  renderNudge();
   const lv = level(), id = lv.id;
   $('noteTitle').textContent = `Level ${levelCode(state.level)} · ${lv.name}`;
   $('noteGoal').textContent = lv.goal;
@@ -2340,6 +2361,8 @@ function run() {
   sim.chars = totalChars();
   state.sim = sim;
   state.runs[lv.id] = (state.runs[lv.id] || 0) + 1;
+  saveStore();                                  // keep the run count (hint unlock, first-visit pointer) across reloads
+  renderNudge();
   acc = 0;
   setPill('running', 'Rolling · 0 s');
 }
