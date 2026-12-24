@@ -4,7 +4,7 @@ A graphing-calculator puzzle game. Type functions of x, and a ball rolls along y
 
 Play it at https://graphball.github.io/
 
-- 30 levels in six groups: First Curves, Roadblocks, Trick Shots, New Toys, Twists, Contraptions
+- 31 levels in six groups: First Curves, Roadblocks, Trick Shots, New Toys, Twists, Contraptions
 - Each level unlocks when you solve the one before it
 - Medals for short solutions: bronze, silver and gold, and the author medal for matching the shortest solution we know of. Every character counts except spaces
 - Light sound: a soft tock when the ball lands or knocks into something, a pop for each target, and a few rising notes for each solve, more for a better medal. The speaker button mutes it

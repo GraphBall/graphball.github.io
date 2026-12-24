@@ -104,7 +104,7 @@ button { font: inherit; color: inherit; }
 .menu-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .menu-head b { font-size: 14px; font-weight: 600; }
 .menu-head span { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.menu-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.menu-row { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 6px; }   /* one row per group */
 .mlv {
   all: unset; box-sizing: border-box; cursor: pointer; height: 38px; border-radius: 8px;
   display: grid; place-items: center; position: relative;
@@ -589,6 +589,11 @@ const LEVELS = [
     noGraph: [[-1.2, -3, 1.2, 6.5]], hazards: [[-10.5, -6.5, -1.6, -5.3], [1.6, -6.5, 10.5, -5.3]],
     goal: 'Fly over the gap, swing up to (8, 2.2), then drop into the cup.',
     hint: 'Make a W: two valleys with a small hump at each edge of the gap. Start from (|x| − 3)^2 and scale it.' },
+  { id: '3-6_ripples', group: 2, name: 'Ripples', start: [-9.5, 0.29], v0: [6.5, 0], targets: [[-7.73, 0.5], [0, 1.8], [7.73, 0.5]], author: ['sinx/x'], ref: ['sin(x)/x'], starter: '1.5sin(x)',
+    hazards: [[-5.1, 0.45, -3.9, 6.5], [3.9, 0.45, 5.1, 6.5]],
+    goal: 'Ride the ripples: dip under both red curtains and touch all three targets.',
+    hint: 'The bumps shrink as they spread out from the middle, like ripples on a pond. A wave divided by x shrinks the same way.' },
+
   { id: '4-1_trade', group: 3, name: 'Trade Places', balls: [{ start: [-8, 3.2] }, { start: [6, 3.2] }], targets: [[4.5, 1.6, 0], [-6.5, 1.6, 1]], author: ['xx/20'], ref: ['(x+1)^2/16'], starter: '-x/4',
     goal: 'Two balls, one graph. Send each ball to the target of its own color, on the other side.',
     hint: 'A valley swaps them. Put its lowest point halfway between the two balls, at x = −1.' },
@@ -2266,7 +2271,7 @@ function renderMenu() {
     const idx = LEVELS.map((l, k) => k).filter(k => LEVELS[k].group === gi);
     const sp = document.createElement('span'); sp.textContent = `${idx.filter(isSolved).length}/${idx.length} solved`;
     head.append(b, sp);
-    const row = document.createElement('div'); row.className = 'menu-row';
+    const row = document.createElement('div'); row.className = 'menu-row'; row.style.setProperty('--n', idx.length);
     idx.forEach((k, n) => {
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'mlv' + (isSolved(k) ? ' done' : '');
