@@ -1351,10 +1351,10 @@ async function rpc(fn, args) {
 
 /* ---- anonymous play stats (public website only) ----
    A random id per browser, never a name. Events: visit, start (first time a level is opened on this page
-   load), solve and hint. Off inside claude.ai, without an accounts URL, and with Do Not Track or Global
+   load), run (first press of Run on a level on this page load), solve and hint. Off inside claude.ai, without an accounts URL, and with Do Not Track or Global
    Privacy Control. Fire and forget: a failed request changes nothing for the player. */
 const VISITOR_KEY = 'graphball.visitor';
-const stats = { on: false, id: '', started: new Set() };
+const stats = { on: false, id: '', started: new Set(), ran: new Set() };
 function statsInit() {
   stats.on = acct.on && navigator.doNotTrack !== '1' && !navigator.globalPrivacyControl;
   if (!stats.on) return;
@@ -2364,6 +2364,7 @@ function run() {
   state.sim = sim;
   resetBumps(sim);
   state.runs[lv.id] = (state.runs[lv.id] || 0) + 1;
+  if (!stats.ran.has(lv.id)) { stats.ran.add(lv.id); track('run', { level: lv.id, runs: state.runs[lv.id] }); }
   soundReady();
   saveStore();                                  // keep the run count (hint unlock, first-visit pointer) across reloads
   renderNudge();
