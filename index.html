@@ -567,10 +567,10 @@ const LEVELS = [
     goal: 'Follow the winding tunnel to (9.5, −2.5) without touching red.',
     hint: 'At speed the ball flies off the crests. Add a copy of your wave about 1.2 higher as a lid; the ball can’t pass through a graph.' },
 
-  { id: '3-1_cannon', group: 2, name: 'Cannon', start: [-9, -2], v0: [5, 8], targets: [[8.5, 2.5]], author: ['xx/45'], ref: ['x^2/45'], starter: '-1',
+  { id: '3-1_cannon', group: 2, name: 'Cannon', start: [-9, -2], v0: [5.5, 8], targets: [[8.5, 2.3]], author: ['0', 'x/6'], ref: ['x^2/45'], starter: '-1',
     noGraph: [[-10.5, -6.5, -3, 6.5]], hazards: [[-10.5, -6.5, 10.5, -4.5]],
-    goal: 'The ball is fired from a cannon. Catch it and carry it up to (8.5, 2.5).',
-    hint: 'A steep landing throws speed away. Catch the ball with a shallow curve that rises gently toward the target.' },
+    goal: 'The ball is fired from a cannon. Catch it and carry it up to (8.5, 2.3).',
+    hint: 'Catch it in a wide valley, y = x^2/k. If the ball turns back before the target, make k bigger; if it rolls under the target and off the edge, make k smaller. Start around k = 45.' },
   { id: '3-2_cup', group: 2, name: 'Hole in One', start: [-9, 5], targets: [[6.2, -4.2]], author: ['8^xx^7+5'], ref: ['(x+5)^2/3'], starter: '-x/2',
     walls: [[4, -6.5, 4.4, -1], [8, -6.5, 8.4, -1], [4, -6.5, 8.4, -5.2]],
     noGraph: [[-3, -6.5, 10.5, 6.5]], hazards: [[-3, -6.5, 4, -5.2], [8.4, -6.5, 10.5, -5.2]],
@@ -2175,11 +2175,13 @@ function renderTally() {
 
 const levelCode = i => `${LEVELS[i].group + 1}-${LEVELS.filter((l, k) => k < i && l.group === LEVELS[i].group).length + 1}`;
 const isSolved = i => state.best[LEVELS[i].id] != null;
-// a level is open once it is solved or every level before it is solved
+// The first level of every group is open from the start; inside a group, a level opens once every level
+// before it in that group is solved. A solved level always stays open.
 function isUnlocked(i) {
   if (i < 0 || i >= LEVELS.length) return false;
   if (isSolved(i)) return true;
-  for (let k = 0; k < i; k++) if (!isSolved(k)) return false;
+  const g = LEVELS[i].group;
+  for (let k = 0; k < i; k++) if (LEVELS[k].group === g && !isSolved(k)) return false;
   return true;
 }
 const maxRows = () => Math.min(MAX_ROWS, level().maxLines || MAX_ROWS);
